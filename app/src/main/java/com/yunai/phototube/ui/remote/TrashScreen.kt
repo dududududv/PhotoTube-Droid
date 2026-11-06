@@ -78,7 +78,7 @@ internal fun TrashScreen(server: PhotoTubeServer, onChanged: () -> Unit, onClose
         }
     }
     ManagementPage("回收站", onClose, closeRequested=closing, dismissEnabled = !busy, scrollable = false, showTitle = false, overlay={scene ->
-        ManagementRefreshAction(scene,!busy && items.loadState.refresh !is LoadState.Loading,items::refresh)
+        ManagementRefreshAction(scene,!busy && items.loadState.refresh !is LoadState.Loading,onRefresh=items::refresh)
         confirmPurge?.let {ids -> com.yunai.phototube.ui.GlassConfirmation(scene,title="清除 ${ids.size} 项记录？",
             message="这些 PhotoTube 记录和派生缓存将无法恢复。NAS 原文件不会删除；以后扫描相同目录时，文件可能重新入库。",
             confirmLabel="确认清除记录",destructive=true,

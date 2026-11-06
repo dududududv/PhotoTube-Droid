@@ -37,6 +37,7 @@ internal fun SystemSettings(server: PhotoTubeServer, onSignedOut: () -> Unit, on
     var exportsOpen by rememberSaveable(server) { mutableStateOf(false) }
     var aiOpen by rememberSaveable(server) { mutableStateOf(false) }
     var passwordOpen by rememberSaveable(server) { mutableStateOf(false) }
+    var servicePage by rememberSaveable { mutableStateOf<String?>(null) }
     var diagnosticsOpen by remember { mutableStateOf(false) }
     var logoutConfirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -101,11 +102,19 @@ internal fun SystemSettings(server: PhotoTubeServer, onSignedOut: () -> Unit, on
         val canNavigate = !busy && session?.optBoolean("authenticated") == true
         ManagementGroup("管理") {
             SettingsNavigationRow("修改密码", { passwordOpen = true }, enabled = canNavigate)
+            SettingsNavigationRow("后台处理并发", { servicePage = "processing" }, enabled = canNavigate)
+            SettingsNavigationRow("视频硬件加速", { servicePage = "acceleration" }, enabled = canNavigate)
+            SettingsNavigationRow("备份报告", { servicePage = "backups" }, enabled = canNavigate)
             SettingsNavigationRow("系统诊断", { diagnosticsOpen = true }, enabled = canNavigate)
             SettingsNavigationRow("AI 供应商配置", { aiOpen = true }, enabled = canNavigate)
             SettingsNavigationRow("XMP 导出与历史", { exportsOpen = true }, enabled = canNavigate)
         }
         GlassSettingsAction("退出登录", { logoutConfirm = true }, enabled = canNavigate)
+    }
+    when(servicePage) {
+        "processing" -> ProcessingSettingsScreen(repository) { servicePage = null }
+        "acceleration" -> AccelerationScreen(repository) { servicePage = null }
+        "backups" -> BackupReportsScreen(repository) { servicePage = null }
     }
     if (exportsOpen) XmpExportsScreen(server,onClose={exportsOpen=false})
     if (passwordOpen) ChangePasswordScreen(repository, onSignedOut, onClose = { passwordOpen = false })

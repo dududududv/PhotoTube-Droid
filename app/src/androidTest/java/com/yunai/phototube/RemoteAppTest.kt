@@ -57,12 +57,12 @@ abstract class RemoteAppTest {
     @Before fun setupRemoteApp() {
         appearanceBackup = app.getSharedPreferences("appearance", 0).all.toMap()
         app.getSharedPreferences(prefs, 0).edit().clear().commit()
-        val cert = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        val cert = HeldCertificate.Builder().addSubjectAlternativeName("127.0.0.1").build()
         val tls = HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust = HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
         val transport = OkHttpClient.Builder().sslSocketFactory(trust.sslSocketFactory(), trust.trustManager)
             .addInterceptor { chain ->
-                check(chain.request().url.host == "localhost")
+                check(chain.request().url.host == "127.0.0.1")
                 // The audit device stays offline. Coil's cache-only policy must not
                 // prevent requests to this explicitly injected, local fixture.
                 chain.proceed(chain.request().newBuilder().removeHeader("Cache-Control").build())
@@ -135,7 +135,7 @@ abstract class RemoteAppTest {
                     }
                 }
             }
-            start(java.net.InetAddress.getLoopbackAddress(), 0)
+            start(java.net.InetAddress.getByName("127.0.0.1"), 0)
         }
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -154,7 +154,8 @@ abstract class RemoteAppTest {
             }
         } } }
         rule.waitForIdle()
-        rule.runOnIdle { wall.connect(host.url("/").newBuilder().host("localhost").build().toString()) }
+        val fixtureOrigin="https://127.0.0.1:${host.port}"
+        rule.runOnIdle { wall.connect(fixtureOrigin) }
         waitTag("asset-restore-0")
     }
     @After fun cleanupRemoteApp() {

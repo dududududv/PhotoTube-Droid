@@ -25,11 +25,11 @@ class TasksTest {
         .put("createdAt","2026-09-16T00:00:00Z").put("error",JSONObject.NULL).put("report",JSONArray()).put("mediaScope","VIDEO")
     private fun page(cursor:String?=null)=JSONObject().put("items",JSONArray().put(JSONObject().put("albumId","album").put("albumName","旅行").put("run",run()))).put("nextCursor",cursor ?: JSONObject.NULL)
     @Before fun setup() {
-        val cert=HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        val cert=HeldCertificate.Builder().addSubjectAlternativeName("127.0.0.1").build()
         val tls=HandshakeCertificates.Builder().heldCertificate(cert).build()
         val trust=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
-        host=MockWebServer().apply {useHttps(tls.sslSocketFactory(),false);start(java.net.InetAddress.getLoopbackAddress(),0)}
-        server=PhotoTubeServer(InstrumentationRegistry.getInstrumentation().targetContext,host.url("/").newBuilder().host("localhost").build().toString(),{},OkHttpClient.Builder().sslSocketFactory(trust.sslSocketFactory(),trust.trustManager).build())
+        host=MockWebServer().apply {useHttps(tls.sslSocketFactory(),false);start(java.net.InetAddress.getByName("127.0.0.1"),0)}
+        server=PhotoTubeServer(InstrumentationRegistry.getInstrumentation().targetContext,host.url("/").newBuilder().host("127.0.0.1").build().toString(),{},OkHttpClient.Builder().sslSocketFactory(trust.sslSocketFactory(),trust.trustManager).build())
     }
     @After fun cleanup() {server.cookies.clear();server.dispose();host.shutdown()}
     @Test fun groupingPrioritizesActiveAndDoesNotTreatCancellationAsFailure() {
@@ -50,35 +50,23 @@ class TasksTest {
         repository.jobs("TAG_SCAN","job+/=")
         val history=host.takeRequest();Assert.assertEquals("TAG_SCAN",history.requestUrl!!.queryParameter("kind"));Assert.assertEquals("job+/=",history.requestUrl!!.queryParameter("cursor"))
     }
-    @Test fun partialFailureRetainsJobsAndUnknownTotalsWithoutControls() {
+    @Test fun feedFailureDoesNotInventPartialTotalsOrControlTasks() {
         host.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request:RecordedRequest):MockResponse {
-                Assert.assertEquals("GET",request.method)
-                return if(request.requestUrl!!.encodedPath.endsWith("summary")) json(summary()) else MockResponse().setResponseCode(503).setBody("""{"code":"UNAVAILABLE","message":"AI 历史不可用"}""")
+                Assert.assertEquals("GET",request.method);Assert.assertEquals("/api/v1/tasks",request.requestUrl!!.encodedPath)
+                return MockResponse().setResponseCode(503).setBody("""{"code":"UNAVAILABLE","message":"任务服务不可用"}""")
             }
         }
         rule.setContent {PhotoTubeTheme {TasksScreen(server,{})}}
-        rule.waitUntil(10000) {rule.onAllNodesWithText("列表不完整",substring=true).fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("标签处理").assertExists();rule.onNodeWithText("已发现 3 项").assertExists()
-        rule.onNodeWithText("暂无任务").assertDoesNotExist();rule.onNodeWithText("暂停").assertDoesNotExist();rule.onNodeWithText("开始打标").assertDoesNotExist()
+        rule.waitUntil(10000) {rule.onAllNodesWithText("重试",substring=false).fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithText("标签处理").assertDoesNotExist();rule.onNodeWithText("暂停").assertDoesNotExist();rule.onNodeWithText("开始打标").assertDoesNotExist()
     }
-    @Test fun historyUsesNextCursorAndDoesNotPollHistoricalPages() {
-        val cursors=java.util.Collections.synchronizedList(mutableListOf<String?>())
+    @Test fun completedCancellationRemainsDistinctFromSuccess() {
         host.dispatcher=object:okhttp3.mockwebserver.Dispatcher() {
-            override fun dispatch(request:RecordedRequest):MockResponse {
-                Assert.assertEquals("GET",request.method)
-                return if(request.requestUrl!!.encodedPath.endsWith("summary") || request.requestUrl!!.encodedPath.endsWith("scan-batches")) json(JSONObject().put("items",JSONArray()).put("nextCursor",JSONObject.NULL)) else {
-                    val cursor=request.requestUrl!!.queryParameter("cursor");cursors.add(cursor);json(page(if(cursor==null) "next+/=" else null))
-                }
-            }
+            override fun dispatch(request:RecordedRequest):MockResponse = json(taskFeedFixture(page().getJSONArray("items")))
         }
         rule.setContent {PhotoTubeTheme {TasksScreen(server,{})}}
         rule.waitUntil(10000) {rule.onAllNodesWithText("视频 · 已取消").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("更多历史").performClick()
-        rule.waitUntil(10000) {cursors.contains("next+/=")}
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(6500)
-        Assert.assertEquals(1,cursors.count {it=="next+/="})
-        rule.onNodeWithText("更多历史").assertIsNotEnabled()
+        rule.onNodeWithText("视频 · 已取消").assertExists();rule.onNodeWithText("下一页").assertDoesNotExist()
     }
 }

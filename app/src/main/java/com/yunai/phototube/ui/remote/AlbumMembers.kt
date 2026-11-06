@@ -58,7 +58,7 @@ internal fun AlbumMemberPicker(repository:AlbumRepository,album:RemoteAlbum?,onC
     var closeRequested by rememberSaveable(albumId, remove) { mutableStateOf(false) }
     ManagementPage(if (drafting) "选择照片" else if (remove) "移除照片" else "添加照片", onClose={picked?.let {onPicked?.invoke(it)} ?: onClose()}, dismissEnabled = !busy, scrollable = false,
         horizontalInset = PhotoWallMetrics.horizontalInset, compactHeader = true, closeRequested = closeRequested, overlay={scene ->
-            ManagementRefreshAction(scene,!busy && !closeRequested,items::refresh)
+            ManagementRefreshAction(scene,!busy && !closeRequested,onRefresh=items::refresh)
         }) {
             BoxWithConstraints(Modifier.weight(1f)) {
               val width=maxWidth.value.coerceAtLeast(1f)

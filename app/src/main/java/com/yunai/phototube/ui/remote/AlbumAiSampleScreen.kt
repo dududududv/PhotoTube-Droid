@@ -25,10 +25,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private data class SampleInput(val photo: String, val video: String, val grid: Int)
+private data class SampleInput(val photo: String, val video: String, val grid: Int, val allowed:List<String>)
 
 /** Diagnostics stay in route memory; previews and raw responses are never persisted. */
-private class SampleDraft(photo: String, video: String, grid: Int) : AutoCloseable {
+private class SampleDraft(photo: String, video: String, grid: Int, allowedTags:List<String>) : AutoCloseable {
+    var allowedText by mutableStateOf(allowedTags.joinToString("\n"))
     var photo by mutableStateOf(photo)
     var video by mutableStateOf(video)
     var grid by mutableIntStateOf(grid)
@@ -43,8 +44,8 @@ private class SampleDraft(photo: String, video: String, grid: Int) : AutoCloseab
 }
 
 @Composable
-internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, photo: String, video: String, grid: Int, onClose: () -> Unit) {
-    val draft = rememberConfigurationState(server to album.id) { SampleDraft(photo, video, grid) }
+internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, photo: String, video: String, grid: Int, onClose: () -> Unit, allowedTags:List<String> = album.raw.allowedTagNames()) {
+    val draft = rememberConfigurationState(server to album.id) { SampleDraft(photo, video, grid,allowedTags) }
     val repository = remember(server) { AlbumAiSamples(server) }
     val scope = rememberCoroutineScope()
     var operation by remember { mutableStateOf<Job?>(null) }
@@ -70,13 +71,14 @@ internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, ph
         // Freeze this run's input. Each batch is awaited before sending the next.
         val ids = draft.samples.map { it.id }
         val photoPrompt = draft.photo; val videoPrompt = draft.video; val gridSize = draft.grid
+        val tags=allowedTagLines(draft.allowedText)
         busy = true; draft.results = emptyList(); draft.error = null; expanded = null
-        draft.analyzedInput = SampleInput(photoPrompt, videoPrompt, gridSize)
+        draft.analyzedInput = SampleInput(photoPrompt, videoPrompt, gridSize,tags)
         draft.message = "分析进行中；若中断，请手动重试。已发生的供应商费用无法撤回。"
         operation = scope.launch {
             try {
                 for (batch in ids.chunked(8)) {
-                    draft.results = draft.results + repository.analyze(album.id, batch, photoPrompt, videoPrompt, gridSize)
+                    draft.results = draft.results + repository.analyze(album.id, batch, photoPrompt, videoPrompt, gridSize,tags)
                 }
                 draft.message = "分析完成，结果仅供调试，未写入标签。"
             } catch (cancel: CancellationException) {
@@ -116,6 +118,7 @@ internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, ph
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         (3..5).forEach { size -> GlassChoiceChip("$size × $size", draft.grid == size, { draft.grid = size }, enabled = !busy) }
                     }
+                    GlassTextField(draft.allowedText,{draft.allowedText=it},"允许的 AI 标签，每行一个",enabled=!busy,singleLine=false,minLines=2,maxLines=6,isError=runCatching {allowedTagLines(draft.allowedText)}.isFailure)
                     Text("留空使用系统默认提示词。每段最多 4000 字符。", color = AppTheme.colors.secondary)
                 }
             }
@@ -124,7 +127,7 @@ internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, ph
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     GlassSettingsAction("停止", { operation?.cancel() })
                 } else GlassSettingsAction(if (draft.results.isEmpty()) "分析这批样本" else "同一批重新分析", { confirm = true },
-                    enabled = draft.samples.isNotEmpty() && draft.photo.trim().length <= 4000 && draft.video.trim().length <= 4000)
+                    enabled = runCatching {allowedTagLines(draft.allowedText)}.isSuccess && draft.samples.isNotEmpty() && draft.photo.trim().length <= 4000 && draft.video.trim().length <= 4000)
                 draft.message?.let { Text(it, color = AppTheme.colors.secondary) }
                 draft.error?.let { error ->
                     SelectionContainer {
@@ -136,7 +139,7 @@ internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, ph
                     if (error.httpStatus == 429) Text("请求已限流，请稍后手动重试。", color = AppTheme.colors.secondary)
                 }
                 draft.analyzedInput?.let { input ->
-                    if (draft.results.isNotEmpty() && input != SampleInput(draft.photo, draft.video, draft.grid)) {
+                    if (draft.results.isNotEmpty() && input != SampleInput(draft.photo, draft.video, draft.grid,runCatching {allowedTagLines(draft.allowedText)}.getOrDefault(emptyList()))) {
                         Text("草稿已修改，下方仍是上一次分析的结果。重新分析后才会更新。", color = AppTheme.colors.secondary)
                     }
                 }
@@ -149,6 +152,8 @@ internal fun AlbumAiSampleScreen(server: PhotoTubeServer, album: RemoteAlbum, ph
                     if (result == null) Text("尚未返回结果", color = AppTheme.colors.secondary)
                     else {
                         Text(result.error ?: result.labels.joinToString(" · ").ifEmpty { "未提取到标签" }, color = AppTheme.colors.text)
+                        result.warning?.let {Text(it,color=AppTheme.colors.secondary)}
+                        result.diagnostic?.optString("message")?.let {Text(it,color=AppTheme.colors.secondary)}
                         Text("耗时 ${result.elapsedMs} 毫秒", color = AppTheme.colors.secondary)
                         GlassSettingsAction(if (expanded == sample.id) "收起输入与响应" else "查看实际输入与原始响应", { expanded = if (expanded == sample.id) null else sample.id })
                         if (expanded == sample.id) {

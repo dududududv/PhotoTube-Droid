@@ -23,11 +23,10 @@ class TaskRouteRestoreTest : RemoteAppTest() {
     override fun readFixture(request: RecordedRequest): MockResponse? = when (request.requestUrl!!.encodedPath) {
         "/api/v1/jobs/scan-batches" -> json(JSONObject().put("items",JSONArray()).put("nextCursor",JSONObject.NULL))
         "/api/v1/jobs/summary" -> json(JSONObject().put("items", JSONArray()))
-        "/api/v1/ai-tag-tasks" -> {
-            val old = request.requestUrl!!.queryParameter("cursor") != null
-            json(JSONObject().put("items", JSONArray().put(JSONObject().put("albumId", "restore-album")
-                .put("albumName", if (old) "历史任务相册" else "最新任务相册").put("run", run(if (old) "run-old" else "run-current"))))
-                .put("nextCursor", if (old) JSONObject.NULL else "history+/="))
+        "/api/v1/tasks" -> {
+            val old=request.requestUrl!!.queryParameter("page")=="2"
+            json(taskFeedFixture(JSONArray().put(JSONObject().put("albumId","restore-album").put("albumName",if(old) "历史任务相册" else "最新任务相册")
+                .put("run",run(if(old) "run-old" else "run-current"))),if(old) 2 else 1,2))
         }
         "/api/v1/tag-scans" -> json(JSONArray().put(run()))
         "/api/v1/tag-scans/run-current", "/api/v1/tag-scans/run-old" -> {
@@ -85,8 +84,8 @@ class TaskRouteRestoreTest : RemoteAppTest() {
     @Test fun taskHistoryDetailAndCursorSurviveRecreation() {
         albums(); rule.onNodeWithText("任务中心").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("AI 打标 · 最新任务相册").fetchSemanticsNodes().isNotEmpty() }
-        rule.waitUntil(10000) {rule.onAllNodes(hasText("更多历史") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("更多历史").performClick()
+        rule.waitUntil(10000) {rule.onAllNodes(hasText("下一页") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithTag("task-list").performScrollToNode(hasText("下一页"));rule.onNodeWithText("下一页").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("AI 打标 · 历史任务相册").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("查看详情").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("任务详情").fetchSemanticsNodes().isNotEmpty() }
@@ -98,7 +97,7 @@ class TaskRouteRestoreTest : RemoteAppTest() {
         rule.onAllNodesWithContentDescription("返回").onLast().performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("任务详情").fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("AI 打标 · 历史任务相册").assertExists()
-        rule.onNodeWithText("上一页").assertIsEnabled().performClick()
+        rule.onNodeWithTag("task-list").performScrollToNode(hasText("上一页"));rule.onNodeWithText("上一页").assertIsEnabled().performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("AI 打标 · 最新任务相册").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, writes.get())
     }

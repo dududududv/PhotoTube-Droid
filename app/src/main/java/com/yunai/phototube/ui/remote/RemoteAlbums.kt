@@ -90,8 +90,7 @@ internal fun RemoteAlbums(server:PhotoTubeServer?,ready:Boolean,topInset:Dp,modi
     val browsingFlow=remember(repository,albumOrder) {
         Pager(PagingConfig(100,initialLoadSize=100,prefetchDistance=12,enablePlaceholders=false)) {
             AlbumPagingSource {cursor ->
-                if(albumOrder==AlbumOrder.DEFAULT) repository.list(cursor)
-                else AlbumPage(loadOrderedAlbums(albumOrder,repository::list),null)
+                repository.listOrdered(cursor,albumOrder)
             }
         }.flow
     }
@@ -133,7 +132,7 @@ internal fun RemoteAlbums(server:PhotoTubeServer?,ready:Boolean,topInset:Dp,modi
             Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text("我的相册",fontSize=22.sp,fontWeight=FontWeight.SemiBold,color=AppTheme.colors.text,modifier=Modifier.weight(1f))
                 if(albums.loadState.refresh is LoadState.NotLoading) Text(
-                    "${albums.itemCount}${if(albums.loadState.append.endOfPaginationReached) "" else "+"} 个",
+                    if(albums.loadState.append.endOfPaginationReached) "${albums.itemCount} 个" else "已加载 ${albums.itemCount} 个",
                     fontSize=13.sp,color=AppTheme.colors.secondary)
                 Spacer(Modifier.width(10.dp))
                 Box {
@@ -157,6 +156,10 @@ internal fun RemoteAlbums(server:PhotoTubeServer?,ready:Boolean,topInset:Dp,modi
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     AlbumUtility("收藏",R.drawable.ic_album_heart,Modifier.weight(1f)) {onLibraryTool(LibraryTool.FAVORITES)}
                     AlbumUtility("标签",R.drawable.ic_album_tag,Modifier.weight(1f)) {onLibraryTool(LibraryTool.TAGS)}
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    AlbumUtility("人物",R.drawable.ic_album_contact_round,Modifier.weight(1f)) {onLibraryTool(LibraryTool.PEOPLE)}
+                    AlbumUtility("任务中心",R.drawable.ic_album_list_checks,Modifier.weight(1f)) {onLibraryTool(LibraryTool.TASKS)}
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     AlbumUtility("私密空间",R.drawable.ic_album_lock_keyhole,Modifier.weight(1f)) {onLibraryTool(LibraryTool.PRIVATE)}
@@ -189,7 +192,7 @@ private fun AlbumShelfCover(album:RemoteAlbum,server:PhotoTubeServer,modifier:Mo
         Text(album.name,color=AppTheme.colors.text,fontSize=16.sp,lineHeight=22.sp,fontWeight=FontWeight.SemiBold,
             modifier=Modifier.padding(top=8.dp),maxLines=1,overflow=TextOverflow.Ellipsis)
         // The contract provides a combined assetCount, not separate photo/video totals.
-        Text("${album.count} 项",color=AppTheme.colors.secondary,fontSize=13.sp,lineHeight=19.sp)
+        Text(album.countLabel,color=AppTheme.colors.secondary,fontSize=13.sp,lineHeight=19.sp)
     }
 }
 
@@ -239,6 +242,8 @@ internal fun albumKindLabel(kind:String)=when(kind) {"PATH_SYNC"->"文件夹相�
 internal fun RemoteAlbumDetail(repository:AlbumRepository,initial:RemoteAlbum,sourceBounds:Rect?,onChanged:()->Unit,onLibraryChanged:()->Unit,onClose:()->Unit,resolveSource:(()->Rect?)?=null,sourceCoverPainter:Painter?=null) {
     var sorting by rememberSaveable(initial.id) {mutableStateOf(false)}
     var organizing by rememberSaveable(initial.id) { mutableStateOf(false) }
+    var retryFailedOpen by rememberSaveable(initial.id) { mutableStateOf(false) }
+    var extractionOpen by rememberSaveable(initial.id) {mutableStateOf(false)}
     val detailState=rememberConfigurationState(repository.server to initial.id) {AlbumDetailState(repository,initial)}
     var album by detailState.album
     var generation by detailState.generation
@@ -391,7 +396,7 @@ internal fun RemoteAlbumDetail(repository:AlbumRepository,initial:RemoteAlbum,so
                     contentPadding=PaddingValues(start=PhotoWallMetrics.horizontalInset,end=PhotoWallMetrics.horizontalInset,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(PhotoWallMetrics.gap)) {
                     item(key="album-title") {Column(Modifier.statusBarsPadding().padding(top=72.dp,bottom=8.dp)) {
                         Text(album.name,color=AppTheme.colors.text,fontSize=30.sp,fontWeight=FontWeight.Bold)
-                        Text("${album.count} 项 · ${albumKindLabel(album.kind)}",color=AppTheme.colors.secondary)
+                        Text("${album.countLabel} · ${albumKindLabel(album.kind)}",color=AppTheme.colors.secondary)
                         error?.takeIf {!editing}?.let {Text(it.message ?: "操作失败",color=AppTheme.colors.text)}
                         if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }}
@@ -453,14 +458,18 @@ internal fun RemoteAlbumDetail(repository:AlbumRepository,initial:RemoteAlbum,so
         }
         if(organizing) ManagementPage("整理与 AI", onClose={organizing=false}, compactHeader=true) {
             Text(album.name, color=AppTheme.colors.secondary)
+            if(album.kind!="SMART") SettingsNavigationRow("文件名提取人物", {extractionOpen=true})
             SettingsNavigationRow("规则扫描", {ruleScanOpen=true})
             SettingsNavigationRow("AI 打标与任务", {aiOpen=true})
-            SettingsNavigationRow("AI 提示词", {promptOpen=true})
+            SettingsNavigationRow("AI 提示词与标签范围", {promptOpen=true})
+            if(album.kind=="PATH_SYNC") SettingsNavigationRow("重试失败文件", {retryFailedOpen=true})
             if(album.kind=="PATH_SYNC") {
                 SettingsNavigationRow("最近一次扫描", {scanHistory=true})
                 SettingsNavigationRow("手动扫描文件夹", {scanning=true})
             }
         }
+        if(extractionOpen) PersonExtractionScreen(repository.server,album) {extractionOpen=false}
+        if(retryFailedOpen) RetryFailedScreen(repository,album,onClose={retryFailedOpen=false})
         if(pathsOpen) AlbumPaths(repository,album,onChanged={generation++;onChanged()},onClose={pathsOpen=false;generation++})
         if(removing) AlbumMemberPicker(repository,album,onChanged={generation++;onChanged()},onClose={removing=false},remove=true,
             sourceItems=members,initialAssetId=removalAnchor,columns=columns)

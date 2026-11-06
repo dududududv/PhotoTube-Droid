@@ -17,10 +17,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-internal fun albumPromptChanges(original: JSONObject, photo: String, video: String, gridSize: Int = original.optInt("videoAiGridSize", 3)): JSONObject {
+internal fun albumPromptChanges(original: JSONObject, photo: String, video: String, gridSize: Int = original.optInt("videoAiGridSize", 3), allowed:List<String> = original.allowedTagNames()): JSONObject {
     require(gridSize in 3..5)
     require(photo.trim().length <= 4000 && video.trim().length <= 4000)
+    validateAllowedTags(allowed)
     return JSONObject().apply {
+        if(allowed!=original.allowedTagNames()) put("aiAllowedTags",org.json.JSONArray(allowed))
         if (gridSize != original.optInt("videoAiGridSize", 3)) put("videoAiGridSize", gridSize)
         if (photo.trim() != original.nullString("aiPrompt").orEmpty()) put("aiPrompt", photo.trim().ifEmpty { null } ?: JSONObject.NULL)
         if (video.trim() != original.nullString("videoAiPrompt").orEmpty()) put("videoAiPrompt", video.trim().ifEmpty { null } ?: JSONObject.NULL)
@@ -32,12 +34,14 @@ internal fun AlbumPrompts(repository: AlbumRepository, album: RemoteAlbum, onSav
     var photo by rememberSaveable(repository.server, album.id) { mutableStateOf(album.raw.nullString("aiPrompt").orEmpty()) }
     var video by rememberSaveable(repository.server, album.id) { mutableStateOf(album.raw.nullString("videoAiPrompt").orEmpty()) }
     var gridSize by rememberSaveable(repository.server, album.id) { mutableIntStateOf(album.raw.optInt("videoAiGridSize", 3)) }
+    var allowedText by rememberSaveable(repository.server,album.id) { mutableStateOf(album.raw.allowedTagNames().joinToString("\n")) }
     var sampling by rememberSaveable(repository.server, album.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val valid = photo.trim().length <= 4000 && video.trim().length <= 4000
-    val changed = valid && albumPromptChanges(album.raw, photo, video, gridSize).length() > 0
+    val allowed = runCatching {allowedTagLines(allowedText)}
+    val valid = allowed.isSuccess && photo.trim().length <= 4000 && video.trim().length <= 4000
+    val changed = valid && albumPromptChanges(album.raw, photo, video, gridSize,allowed.getOrThrow()).length() > 0
     ManagementPage("相册 AI 提示词", onClose, dismissEnabled = !busy) {
         Text(album.name, color = AppTheme.colors.secondary)
         Text("照片与视频分别配置。留空恢复对应的系统默认提示词，修改只影响之后创建的任务。", color = AppTheme.colors.secondary)
@@ -49,6 +53,11 @@ internal fun AlbumPrompts(repository: AlbumRepository, album: RemoteAlbum, onSav
             GlassTextField(video, { video = it }, "视频提示词内容", enabled = !busy, singleLine = false, minLines = 3, maxLines = 8,
                 supportingText = { Text("${video.trim().length}/4000") }, isError = video.trim().length > 4000, modifier = Modifier.fillMaxWidth().testTag("video-ai-prompt"))
         }
+        ManagementGroup("允许的 AI 标签") {
+            GlassTextField(allowedText,{allowedText=it},"每行一个标签",enabled=!busy,singleLine=false,minLines=2,maxLines=6,isError=allowed.isFailure,modifier=Modifier.fillMaxWidth())
+            Text("留空不限制；逗号属于标签名称。照片与视频共用，最多 100 个。修改后只影响新任务；对已有结果应用需手动全部重跑。",color=AppTheme.colors.secondary)
+            allowed.exceptionOrNull()?.message?.let {Text(it,color=AppTheme.colors.text)}
+        }
         ManagementGroup("视频拼图") {
             Text("每个视频使用一张拼图作为模型输入。", color = AppTheme.colors.secondary)
             FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -59,11 +68,11 @@ internal fun AlbumPrompts(repository: AlbumRepository, album: RemoteAlbum, onSav
         error?.let { Text(it, color = AppTheme.colors.text) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         GlassSettingsAction("保存提示词", { busy = true; error = null; scope.launch {
-            try { onSaved(repository.update(album.id, albumPromptChanges(album.raw, photo, video, gridSize))) }
+            try { onSaved(repository.update(album.id, albumPromptChanges(album.raw, photo, video, gridSize,allowed.getOrThrow()))) }
             catch (cancel: CancellationException) { throw cancel }
             catch (problem: Exception) { error = problem.message ?: "保存失败" }
             finally { busy = false }
         } }, enabled = !busy && changed)
     }
-    if (sampling) AlbumAiSampleScreen(repository.server, album, photo, video, gridSize, onClose = { sampling = false })
+    if (sampling) AlbumAiSampleScreen(repository.server, album, photo, video, gridSize, onClose = { sampling = false }, allowedTags=allowed.getOrDefault(emptyList()))
 }

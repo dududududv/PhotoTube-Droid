@@ -234,7 +234,9 @@ internal fun AlbumScanDialog(repository:AlbumRepository,album:RemoteAlbum,onClos
             val result=paths.getJSONObject(i)
             Text(result.optString("relativePath")+" · "+albumRunLabel(result.optString("state")),modifier=Modifier.padding(top=12.dp))
             Text("发现 ${result.optLong("discoveredCount")} · 新增 ${result.optLong("addedCount")} · 移除关系 ${result.optLong("removedCount")} · 跳过 ${result.optLong("skippedCount")}")
-            result.nullString("error")?.let {Text(it)}
+            val diagnostic=result.optJSONObject("diagnostic")
+            (diagnostic?.optString("message") ?: result.nullString("error"))?.let {Text(it)}
+            diagnostic?.let {Text("${it.getString("stage")} · ${it.getString("code")}",color=AppTheme.colors.secondary)}
         }}
         if(startUnconfirmed && !busy) Text("启动结果未确认，请关闭此窗口并查看最近一次扫描，避免重复启动。")
         error?.let {Text(it);if(id!=null) GlassSettingsAction("重新查询状态",{retry++},enabled=!closing)}

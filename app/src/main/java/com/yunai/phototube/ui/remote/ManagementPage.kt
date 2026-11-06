@@ -97,8 +97,8 @@ internal fun ManagementTitle(title: String) {
 
 /** Secondary refresh stays in navigation, leaving the empty state to explain the page. */
 @Composable
-internal fun ManagementRefreshAction(backdrop: com.kyant.backdrop.Backdrop, enabled: Boolean, onRefresh: () -> Unit) {
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
+internal fun ManagementRefreshAction(backdrop: com.kyant.backdrop.Backdrop, enabled: Boolean, compact: Boolean = false, onRefresh: () -> Unit) {
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=16.dp,vertical=if(compact) 8.dp else 16.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
         LiquidButton(onRefresh, backdrop, Modifier.size(48.dp).semantics { contentDescription = "刷新" },
             shape = CircleShape, horizontalPadding = 0.dp, enabled = enabled, surfaceColor = AppTheme.colors.glass.copy(.4f)) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, null, tint = AppTheme.colors.text)

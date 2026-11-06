@@ -26,10 +26,27 @@ internal interface SystemEndpoints {
     @PUT("system/ai-settings") suspend fun saveAi(@Body body: RequestBody): Response<ResponseBody>
     @POST("auth/logout") suspend fun logout(): Response<ResponseBody>
     @POST("auth/password") suspend fun changePassword(@Body body: RequestBody): Response<ResponseBody>
+    @GET("system/processing-settings") suspend fun processing(): Response<ResponseBody>
+    @PUT("system/processing-settings") suspend fun saveProcessing(@Body body: RequestBody): Response<ResponseBody>
+    @GET("system/backups") suspend fun backups(@Query("cursor") cursor: String?, @Query("limit") limit:Int=20): Response<ResponseBody>
+    @POST("system/video-acceleration/check") suspend fun checkAcceleration(): Response<ResponseBody>
     @GET("system/diagnostics") suspend fun diagnostics(): Response<ResponseBody>
 }
 internal class SystemRepository(private val server: PhotoTubeServer) {
-    private val api = Retrofit.Builder().baseUrl("${server.base}/api/v1/").client(server.client).build().create(SystemEndpoints::class.java)
+    private val api = Retrofit.Builder().baseUrl("${server.base}/api/v1/").client(server.client.newBuilder().retryOnConnectionFailure(false).build()).build().create(SystemEndpoints::class.java)
+    // Keep the authenticated client and origin guard. The server self-test can take 20 seconds.
+    private val diagnosticApi = Retrofit.Builder().baseUrl("${server.base}/api/v1/")
+        .client(server.client.newBuilder().readTimeout(40, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(45, java.util.concurrent.TimeUnit.SECONDS).retryOnConnectionFailure(false).build())
+        .build().create(SystemEndpoints::class.java)
+    suspend fun processing() = api.processing().json()
+    suspend fun saveProcessing(metadata: Int, background: Int): JSONObject {
+        require(metadata in 1..8 && background in 1..8)
+        return api.saveProcessing(JSONObject().put("metadataWorkers", metadata).put("backgroundWorkers", background)
+            .toString().toRequestBody("application/json".toMediaType())).json()
+    }
+    suspend fun backups(cursor: String?) = api.backups(cursor).json()
+    suspend fun checkAcceleration() = diagnosticApi.checkAcceleration().json()
     suspend fun health() = api.health().json()
     suspend fun status() = api.status().json()
     suspend fun ai() = api.ai().json()

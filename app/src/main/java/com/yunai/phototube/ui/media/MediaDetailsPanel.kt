@@ -45,12 +45,13 @@ import androidx.compose.ui.unit.sp
 import androidx.paging.*
 import androidx.paging.compose.*
 import com.yunai.phototube.data.*
+import com.yunai.phototube.ui.state.rememberConfigurationState
 import com.yunai.phototube.ui.theme.MediaColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class DetailPage { INFO, TAGS }
+private enum class DetailPage { INFO, TAGS, PEOPLE }
 
 /** Information follows the photo in one scroll flow; tag management stays in the same window. */
 @Composable
@@ -62,9 +63,9 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
     pullOffset: Float = 0f, onPull: (Float) -> Unit = {}) {
     var page by rememberSaveable(photo.id) { mutableStateOf(DetailPage.INFO) }
     var busy by remember { mutableStateOf(false) }
-    var needsRefresh by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    SideEffect { onBusyChanged(busy); onEditingChanged(page == DetailPage.TAGS) }
+    var needsRefresh by rememberConfigurationState(photo.id,enabled=photo.remote?.server?.privateMedia!=true) { mutableStateOf(false) }
+    var error by rememberConfigurationState(photo.id,enabled=photo.remote?.server?.privateMedia!=true) { mutableStateOf<String?>(null) }
+    SideEffect { onBusyChanged(busy); onEditingChanged(page != DetailPage.INFO) }
     DisposableEffect(Unit) { onDispose { onBusyChanged(false); onEditingChanged(false) } }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -111,7 +112,7 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
     } }
     fun back() {
         if (busy) return
-        when (page) { DetailPage.TAGS -> page = DetailPage.INFO; DetailPage.INFO -> onClose() }
+        when (page) { DetailPage.TAGS, DetailPage.PEOPLE -> page = DetailPage.INFO; DetailPage.INFO -> onClose() }
     }
     fun mutate(action: suspend (TagRepository) -> Unit) {
         if (source == null || busy || needsRefresh) return
@@ -133,9 +134,9 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
     Column(Modifier.fillMaxSize()
         .graphicsLayer { translationY = (1f - reveal.value) * height + pullOffset }
         .then(modifier).testTag("media-details-panel")
-        .semantics { isTraversalGroup = true; paneTitle = if (page == DetailPage.INFO) "照片与视频信息" else "照片标签" }) {
-        if (page == DetailPage.TAGS) Box(Modifier.fillMaxWidth().background(MediaColors.background).statusBarsPadding()) {
-            Text("标签", Modifier.align(Alignment.Center), color = MediaColors.text, fontSize = 15.sp,
+        .semantics { isTraversalGroup = true; paneTitle = if (page == DetailPage.INFO) "照片与视频信息" else if(page==DetailPage.PEOPLE) "照片人物" else "照片标签" }) {
+        if (page != DetailPage.INFO) Box(Modifier.fillMaxWidth().background(MediaColors.background).statusBarsPadding()) {
+            Text(if(page==DetailPage.PEOPLE) "人物" else "标签", Modifier.align(Alignment.Center), color = MediaColors.text, fontSize = 15.sp,
                 lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = ::back, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)
                 .padding(start = 8.dp).semantics { contentDescription = "返回照片信息" }) { MediaIcon(MediaSymbol.BACK, accent) }
@@ -181,6 +182,10 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
                         Text(if (tags.isEmpty()) "添加标签" else "编辑标签", color = accent, fontSize = 14.sp, lineHeight = 20.sp)
                         if (tags.isNotEmpty()) Text(tags.joinToString(" · ") { it.name }, color = MediaColors.text, fontSize = 13.sp, lineHeight = 18.sp)
                     }
+                    if(source?.detail!=null && !source.server.privateMedia && source.detail?.optBoolean("private")!=true && source.detail?.optString("state") !in setOf("TRASHED","PRIVATE")) {
+                        Text("人物",Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MediaColors.detailPanel)
+                            .clickable {page=DetailPage.PEOPLE}.heightIn(min=48.dp).padding(horizontal=14.dp,vertical=14.dp),color=accent,fontSize=14.sp)
+                    }
                     source?.detail?.nullString("relativePath")?.let { path ->
                         Column(Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(18.dp))
                             .clickable { locationExpanded = !locationExpanded }.heightIn(min = 48.dp)
@@ -192,6 +197,7 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
                     source?.detail?.nullString("state")?.takeIf { it != "BROWSABLE" }?.let { Text(mediaStateLabel(it), color = MediaColors.secondary) }
                 }
                 }
+                DetailPage.PEOPLE -> if(source!=null) AssetPeoplePanel(source,{busy=it},onChanged)
                 DetailPage.TAGS -> if (source != null) DetailTagPicker(source.server, tags, !busy && !needsRefresh,
                     onRemove = { id -> mutate { it.detach(source.asset.id, id) } },
                     onPick = { id -> mutate { it.attach(source.asset.id, id) } },

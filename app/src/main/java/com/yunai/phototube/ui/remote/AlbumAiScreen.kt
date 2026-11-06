@@ -41,6 +41,7 @@ private data class AiConfirmation(val run: AlbumAiRun?, val mode: AiScanMode? = 
 
 @Composable
 internal fun AlbumAiScreen(server: PhotoTubeServer, album: RemoteAlbum, onChanged: () -> Unit, onClose: () -> Unit) {
+    var failuresRun by remember {mutableStateOf<String?>(null)}
     val repository = remember(server) { AlbumAiRepository(server) }
     var runs by rememberConfigurationState(server to album.id) { mutableStateOf<List<AlbumAiRun>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -151,8 +152,9 @@ internal fun AlbumAiScreen(server: PhotoTubeServer, album: RemoteAlbum, onChange
                         val progress by animateFloatAsState(if (run.total > 0) (run.processed.toDouble() / run.total).toFloat().coerceIn(0f, 1f) else if (run.state == "SUCCEEDED") 1f else 0f, tween(350), label = "ai-progress")
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(CircleShape), color = colors.accent, trackColor = colors.subtle)
                         if (run.total == 0L && run.state == "SUCCEEDED") Text("没有需要打标的新${run.mediaScope.label}", color = colors.secondary)
-                        run.error?.let { Text(it, color = colors.text) }
+                        (run.diagnostic?.optString("message") ?: run.error)?.let { Text(it, color = colors.text) }
                         if (expanded == run.id) {
+                            if(run.direct) com.yunai.phototube.ui.SettingsNavigationRow("失败明细 · ${run.failed}",{failuresRun=run.id})
                             Text("缓存 ${run.cached} · 跳过 ${run.skipped} · 冲突 ${run.conflicts}\n模型请求 ${run.attempts} 次 · 每批 ${run.batchSize} 张", color = colors.secondary)
                             if (!run.direct) Text("旧版预览不能继续或应用，请取消未结束任务后重新发起。", color = colors.secondary)
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,6 +191,7 @@ internal fun AlbumAiScreen(server: PhotoTubeServer, album: RemoteAlbum, onChange
                 }})
         }
     }
+    failuresRun?.let {AiFailuresScreen(server,it) {failuresRun=null}}
 }
 
 @Composable

@@ -12,7 +12,10 @@ import retrofit2.Response
 import retrofit2.http.*
 
 internal data class RemoteAlbum(val id:String,val name:String,val kind:String,val sortMode:String,val count:Long,
-    val cover:RemoteAsset?,val focusX:Float,val focusY:Float,val raw:JSONObject)
+    val cover:RemoteAsset?,val focusX:Float,val focusY:Float,val raw:JSONObject) {
+    val countLabel: String get() = if (raw.has("photoCount") && raw.has("videoCount"))
+        "${raw.getLong("photoCount")} 张照片 · ${raw.getLong("videoCount")} 个视频" else "$count 项"
+}
 internal data class AlbumPage<T>(val items:List<T>,val cursor:String?)
 internal fun remoteAsset(json:JSONObject)=json.run {RemoteAsset(getString("id"),getString("kind"),getString("state"),getString("takenAt"),nullInt("takenAtOffsetMinutes"),getString("fileName"),nullString("contentHash"),nullInt("width"),nullInt("height"),getBoolean("favorite"),if(isNull("durationSec")) null else getDouble("durationSec"))}
 internal fun remoteAlbum(json:JSONObject):RemoteAlbum {
@@ -30,7 +33,9 @@ internal interface AlbumEndpoints {
     @GET("albums/{id}/syncs") suspend fun scanHistory(@Path("id") id:String,@Query("cursor") cursor:String?,@Query("limit") limit:Int=100):Response<ResponseBody>
     @POST("albums/{id}/syncs") suspend fun scan(@Path("id") id:String,@Body body:RequestBody):Response<ResponseBody>
     @GET("albums/{id}/syncs/{run}") suspend fun scanState(@Path("id") id:String,@Path("run") run:String):Response<ResponseBody>
-    @GET("albums") suspend fun list(@Query("cursor") cursor:String?,@Query("limit") limit:Int=100):Response<ResponseBody>
+    @GET("albums") suspend fun list(@Query("cursor") cursor:String?,@Query("limit") limit:Int=48,
+        @Query("sort") sort:String="created_desc",@Query("kind") kind:String?=null):Response<ResponseBody>
+    @POST("albums/{id}/retry-failed") suspend fun retryFailed(@Path("id") id:String,@Body body:RequestBody):Response<ResponseBody>
     @GET("albums/{id}/assets") suspend fun members(@Path("id") id:String,@Query("cursor") cursor:String?,@Query("limit") limit:Int=100):Response<ResponseBody>
     @POST("albums") suspend fun create(@Body body:RequestBody):Response<ResponseBody>
     @PATCH("albums/{id}") suspend fun update(@Path("id") id:String,@Body body:RequestBody):Response<ResponseBody>
@@ -57,10 +62,13 @@ internal class AlbumRepository(val server:PhotoTubeServer) {
         return api.scan(id,JSONObject().put("mode",mode).body()).json()
     }
     suspend fun scanState(id:String,run:String)=api.scanState(id,run).json()
-    suspend fun list(cursor:String?):AlbumPage<RemoteAlbum> {
-        val json=api.list(cursor).json();val items=json.getJSONArray("items")
+    suspend fun list(cursor:String?):AlbumPage<RemoteAlbum> = listOrdered(cursor, AlbumOrder.DEFAULT)
+    suspend fun listOrdered(cursor:String?, order:AlbumOrder, kind:String?=null):AlbumPage<RemoteAlbum> {
+        require(kind == null || kind in setOf("NORMAL", "SMART", "PATH_SYNC"))
+        val json=api.list(cursor,sort=order.wire,kind=kind).json();val items=json.getJSONArray("items")
         return AlbumPage((0 until items.length()).map {remoteAlbum(items.getJSONObject(it))},json.nullString("nextCursor"))
     }
+    suspend fun retryFailed(id:String,requestId:String)=api.retryFailed(id,JSONObject().put("requestId",requestId).body()).json()
     suspend fun members(id:String,cursor:String?):Pair<RemoteAlbum,AlbumPage<RemoteAsset>> {
         val json=api.members(id,cursor).json();val assets=json.getJSONObject("assets");val items=assets.getJSONArray("items")
         return remoteAlbum(json.getJSONObject("album")) to AlbumPage((0 until items.length()).map {remoteAsset(items.getJSONObject(it))},assets.nullString("nextCursor"))

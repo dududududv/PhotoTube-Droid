@@ -20,6 +20,7 @@ internal data class AlbumAiRun(
     val skipped: Long, val conflicts: Long, val batchSize: Int,
     val createdAt: String, val error: String?, val report: List<AiTagReport>,
     val mediaScope: AiMediaScope = AiMediaScope.PHOTO,
+    val diagnostic:JSONObject?=null, val failed:Long=0,
 ) {
     val active get() = state in setOf("PENDING", "RUNNING", "PAUSED")
     val direct get() = !dryRun && mode in setOf("INCREMENTAL", "FULL")
@@ -39,7 +40,7 @@ internal fun albumAiRun(value: JSONObject): AlbumAiRun {
             AiTagReport(row.getString("tagName"), row.getLong("matchedAssetCount"),
                 (0 until samples.length()).map(samples::getString))
         },
-        AiMediaScope.valueOf(value.optString("mediaScope", "PHOTO")),
+        AiMediaScope.valueOf(value.optString("mediaScope", "PHOTO")),value.optJSONObject("diagnostic"),value.optLong("failedAssets"),
     )
 }
 internal interface AlbumAiEndpoints {
