@@ -12,7 +12,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.TextStyle
+import com.yunai.phototube.ui.SettingsChevron
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -159,10 +164,14 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
                     Column(Modifier.fillMaxWidth().background(MediaColors.background).onSizeChanged { onBodyHeight(it.height) }
                         .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 82.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MediaColors.detailPanel)) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(source?.detail?.nullString("takenAt")?.let { com.yunai.phototube.ui.remote.taskTimestamp(it) } ?: photo.date,
-                                color = MediaColors.text, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+                    val cardShape = RoundedCornerShape(18.dp)
+                    val cardBorder = Brush.verticalGradient(0f to Color.White.copy(0.095f), 0.35f to Color.White.copy(0.055f), 1f to Color.White.copy(0.04f))
+                    Column(Modifier.fillMaxWidth().clip(cardShape).background(MediaColors.detailPanel).border(0.5.dp, cardBorder, cardShape)) {
+                        Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                source?.detail?.nullString("takenAt")?.let { com.yunai.phototube.ui.remote.taskTimestamp(it) } ?: photo.date,
+                                style = TextStyle(color = MediaColors.text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                            )
                             Text(photo.name, color = MediaColors.secondary, fontSize = 13.sp, lineHeight = 18.sp)
                         }
                         val specs = buildList {
@@ -172,26 +181,58 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
                             metadata?.takeIf { photo.video && it.duration > 0 }?.let { add(mediaTime(it.duration)) }
                         }
                         if (specs.isNotEmpty()) {
-                            HorizontalDivider(color = Color.White.copy(.10f))
-                            Text(specs.joinToString(" · "), Modifier.padding(horizontal = 14.dp, vertical = 11.dp), color = MediaColors.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                            HorizontalDivider(Modifier.padding(horizontal = 15.dp), thickness = 0.5.dp, color = Color.White.copy(0.07f))
+                            FlowRow(
+                                Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                specs.forEach { badge ->
+                                    Text(
+                                        badge,
+                                        style = TextStyle(color = MediaColors.text.copy(alpha = 0.88f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp, fontFeatureSettings = "tnum"),
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.White.copy(0.075f))
+                                            .border(0.5.dp, Color.White.copy(0.16f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
                         }
                     }
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MediaColors.detailPanel)
-                        .clickable(enabled = source?.detail != null) { page = DetailPage.TAGS }.heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (tags.isEmpty()) "添加标签" else "编辑标签", color = accent, fontSize = 14.sp, lineHeight = 20.sp)
-                        if (tags.isNotEmpty()) Text(tags.joinToString(" · ") { it.name }, color = MediaColors.text, fontSize = 13.sp, lineHeight = 18.sp)
+                    Column(Modifier.fillMaxWidth().clip(cardShape).background(MediaColors.detailPanel).border(0.5.dp, cardBorder, cardShape)
+                        .clickable(enabled = source?.detail != null) { page = DetailPage.TAGS }.heightIn(min = 48.dp).padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (tags.isEmpty()) "添加标签" else "标签", color = if (tags.isEmpty()) accent else MediaColors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            if (tags.isNotEmpty()) Text("${tags.size}", color = MediaColors.tertiary, fontSize = 13.sp, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(end = 8.dp))
+                            SettingsChevron(color = Color.White.copy(0.32f))
+                        }
+                        if (tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            tags.forEach { tag ->
+                                Text(
+                                    tag.name, color = MediaColors.text.copy(0.90f), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(0.08f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
                     }
                     if(source?.detail!=null && !source.server.privateMedia && source.detail?.optBoolean("private")!=true && source.detail?.optString("state") !in setOf("TRASHED","PRIVATE")) {
-                        Text("人物",Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MediaColors.detailPanel)
-                            .clickable {page=DetailPage.PEOPLE}.heightIn(min=48.dp).padding(horizontal=14.dp,vertical=14.dp),color=accent,fontSize=14.sp)
+                        Row(Modifier.fillMaxWidth().clip(cardShape).background(MediaColors.detailPanel).border(0.5.dp, cardBorder, cardShape)
+                            .clickable {page=DetailPage.PEOPLE}.heightIn(min=48.dp).padding(horizontal=15.dp,vertical=13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("人物", color = MediaColors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            SettingsChevron(color = Color.White.copy(0.32f))
+                        }
                     }
                     source?.detail?.nullString("relativePath")?.let { path ->
-                        Column(Modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(18.dp))
-                            .clickable { locationExpanded = !locationExpanded }.heightIn(min = 48.dp)
-                            .padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Text(if (locationExpanded) "收起文件位置" else "文件位置", color = MediaColors.secondary, fontSize = 13.sp, lineHeight = 18.sp)
-                            if (locationExpanded) Text(path, Modifier.padding(top = 6.dp), color = MediaColors.secondary, fontSize = 13.sp, lineHeight = 18.sp)
+                        Column(Modifier.fillMaxWidth().animateContentSize().clip(cardShape).background(MediaColors.detailPanel.copy(alpha = 0.65f))
+                            .border(0.5.dp, cardBorder, cardShape)
+                            .clickable { locationExpanded = !locationExpanded }.heightIn(min = 46.dp)
+                            .padding(horizontal = 15.dp, vertical = 12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("文件位置", color = MediaColors.secondary, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                                Text(if (locationExpanded) "收起" else "展开", color = MediaColors.tertiary, fontSize = 12.sp)
+                            }
+                            if (locationExpanded) Text(path, Modifier.padding(top = 6.dp), color = MediaColors.tertiary, fontSize = 12.5.sp, lineHeight = 17.sp)
                         }
                     }
                     source?.detail?.nullString("state")?.takeIf { it != "BROWSABLE" }?.let { Text(mediaStateLabel(it), color = MediaColors.secondary) }

@@ -29,6 +29,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -333,7 +335,7 @@ internal fun MediaViewer(request: ViewerRequest, favorites: Set<Int>, onFavorite
                             Row(Modifier.mediaGlass(scene).padding(horizontal=4.dp), verticalAlignment=Alignment.CenterVertically) {
                                 MediaAction("关闭视频详情",MediaSymbol.BACK,::close)
                                 MediaAction(if(sharing) "正在准备分享" else "分享",MediaSymbol.SHARE,::share)
-                                MediaAction(if(isFavorite) "取消收藏" else "收藏",MediaSymbol.HEART,{toggleFavorite()},isFavorite,if(isFavorite) viewerAccent else MediaColors.text,enabled=!remoteBusy)
+                                MediaAction(if(isFavorite) "取消收藏" else "收藏",MediaSymbol.HEART,{toggleFavorite()},isFavorite,if(isFavorite) viewerAccent else MediaColors.text,enabled=!remoteBusy,popOnFilled=true)
                             }
                         } else MediaGlassButton(if(current.video) "关闭视频详情" else "关闭照片", MediaSymbol.BACK, scene, ::close)
                         Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
@@ -358,7 +360,7 @@ internal fun MediaViewer(request: ViewerRequest, favorites: Set<Int>, onFavorite
                                         enabled=!remoteBusy && !sharing && current.remote.detail!=null, onClick={privateConfirm=true}))
                                 }
                                 if(playback!=null) listOf(.5f,1f,1.5f,2f).forEach { speed ->
-                                    add(GlassMenuAction("${if(playback.speed==speed) "✓  " else ""}${speed}× 播放速度", onClick={playback.changeSpeed(speed)}))
+                                    add(GlassMenuAction("${speed}× 播放速度", section="播放速度", icon=if(playback.speed==speed) Icons.Rounded.Check else null, onClick={playback.changeSpeed(speed)}))
                                 }
                             }, media=true, controls={enabled ->
                                 if(playback!=null) Column(Modifier.fillMaxWidth().padding(horizontal=14.dp, vertical=8.dp)) {
@@ -375,27 +377,23 @@ internal fun MediaViewer(request: ViewerRequest, favorites: Set<Int>, onFavorite
                     }
                     if(motionUrl!=null) LiquidButton({motionPlaying=!motionPlaying;chrome=true},scene,
                         enabled=mediaReady && !zoomed && !closing,
-                        surfaceColor=MediaColors.scrim.copy(alpha=.24f), verticalPadding=10.dp,
-                        modifier=Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start=24.dp,top=66.dp)
-                            .heightIn(min=48.dp).testTag("live-photo-toggle").semantics {
+                        surfaceColor=MediaColors.crystalTint, horizontalPadding=12.dp, minHeight=34.dp, small=true, darkOverride=true,
+                        modifier=Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start=18.dp,top=62.dp)
+                            .testTag("live-photo-toggle").semantics {
                                 stateDescription=if(motionPlaying) "实况照片播放中" else "实况照片静态画面"
                             }) {
-                        Text(if(motionPlaying) "LIVE · 返回照片" else "LIVE · 播放",color=MediaColors.text,fontWeight=FontWeight.SemiBold)
+                        Text(if(motionPlaying) "LIVE · 停止" else "LIVE",color=if(motionPlaying) viewerAccent else MediaColors.text,fontSize=12.sp,fontWeight=FontWeight.SemiBold,letterSpacing=0.6.sp)
                     }
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         pagingStatus()
-                        if(playback != null) VideoControls(playback,scene,landscapeVideo,gestureSeek)
-                        if(!current.video || media.size > 1) Filmstrip(media,pager.currentPage) { index -> scope.launch { pager.animateScrollToPage(index) } }
-                        if(!landscapeVideo) Row(Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                        if(playback != null) MediaVideoControls(playback,scene,landscapeVideo,gestureSeek,viewerAccent)
+                        if(!current.video || media.size > 1) MediaFilmstrip(media,pager.currentPage) { index -> scope.launch { pager.animateScrollToPage(index) } }
+                        if(!landscapeVideo) Row(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                             MediaGlassButton(if(sharing) "正在准备分享" else "分享",MediaSymbol.SHARE,scene,::share)
-                            val glass = LocalGlassAppearance.current
-                            Row(Modifier.height(48.dp).drawBackdrop(backdrop=scene,shape={RoundedCornerShape(50)},
-                                effects={vibrancy();blur(glass.blur.dp.toPx());lens(glass.refractionHeight.dp.toPx(),glass.refractionAmount.dp.toPx(),chromaticAberration=glass.dispersion)},
-                                onDrawSurface={drawRect(MediaColors.scrim.copy(.24f))}).padding(horizontal=6.dp)) {
-                                IconButton(enabled=!remoteBusy,onClick={toggleFavorite()},modifier=Modifier.semantics {contentDescription=if(isFavorite) "取消收藏" else "收藏"}) {
-                                    MediaIcon(MediaSymbol.HEART,if(isFavorite) viewerAccent else MediaColors.text,filled=isFavorite)
-                                }
-                                IconButton(onClick={info=true},modifier=Modifier.semantics {contentDescription="照片与视频信息"}) {MediaIcon(MediaSymbol.INFO)}
+                            Row(Modifier.height(44.dp).mediaGlass(scene).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                MediaAction(if(isFavorite) "取消收藏" else "收藏",MediaSymbol.HEART,{toggleFavorite()},filled=isFavorite,tint=if(isFavorite) viewerAccent else MediaColors.text,enabled=!remoteBusy,popOnFilled=true)
+                                Box(Modifier.width(0.5.dp).height(16.dp).background(Color.White.copy(alpha=0.18f)))
+                                MediaAction("照片与视频信息",MediaSymbol.INFO,{info=true})
                             }
                             MediaGlassButton("删除",MediaSymbol.TRASH,scene,{delete=true},enabled=!remoteBusy)
                         }
@@ -403,9 +401,9 @@ internal fun MediaViewer(request: ViewerRequest, favorites: Set<Int>, onFavorite
                 }
             }
             gestureSeek?.let { target ->
-                Text("${mediaTime(target)} / ${mediaTime(playback?.duration ?: 0L)}",color=MediaColors.text,
-                    fontSize=20.sp,fontWeight=FontWeight.SemiBold,
-                    modifier=Modifier.align(Alignment.Center).mediaGlass(scene).padding(horizontal=24.dp,vertical=16.dp)
+                Text("${mediaTime(target)} / ${mediaTime(playback?.duration ?: 0L)}",
+                    style=androidx.compose.ui.text.TextStyle(color=MediaColors.text,fontSize=18.sp,fontWeight=FontWeight.SemiBold,fontFeatureSettings="tnum"),
+                    modifier=Modifier.align(Alignment.Center).mediaGlass(scene,scrimAlpha=0.44f,blurOverrideDp=10f).padding(horizontal=20.dp,vertical=12.dp)
                         .testTag("video-seek-preview"))
             }
             if(playback?.buffering == true && !closing && gestureSeek==null) CircularProgressIndicator(Modifier.align(Alignment.Center).size(30.dp),color=MediaColors.text,strokeWidth=2.dp)
@@ -419,152 +417,40 @@ internal fun MediaViewer(request: ViewerRequest, favorites: Set<Int>, onFavorite
                     photoHeaderHeight = detailHeader, infoScroll = detailScroll, onBodyHeight = { if (detailBodyHeight == 0) detailBodyHeight = it },
                     onEditingChanged = { detailEditing = it }, pullOffset = detailPull, onPull = { detailPull = it })
                 if (!detailEditing) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 12.dp).testTag("detail-actions"),
+                    .padding(horizontal = 22.dp, vertical = 10.dp).testTag("detail-actions"),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MediaGlassButton(if(sharing) "正在准备分享" else "分享", MediaSymbol.SHARE, detailsScene, ::share, enabled = !detailBusy, surfaceColor = MediaColors.detailPanel.copy(.88f))
-                    Row(Modifier.mediaGlass(detailsScene, surfaceColor = MediaColors.detailPanel.copy(.88f)).padding(horizontal = 6.dp)) {
+                    MediaGlassButton(if(sharing) "正在准备分享" else "分享", MediaSymbol.SHARE, detailsScene, ::share, enabled = !detailBusy, surfaceColor = MediaColors.overlayTint)
+                    Row(Modifier.height(44.dp).mediaGlass(detailsScene, surfaceColor = MediaColors.overlayTint).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         MediaAction(if(isFavorite) "取消收藏" else "收藏", MediaSymbol.HEART, ::toggleFavorite,
-                            filled = isFavorite, tint = if(isFavorite) viewerAccent else MediaColors.text, enabled = !remoteBusy && !detailBusy)
-                        IconButton(enabled = !detailBusy, onClick = { info = false }, modifier = Modifier.semantics {
+                            filled = isFavorite, tint = if(isFavorite) viewerAccent else MediaColors.text, enabled = !remoteBusy && !detailBusy, popOnFilled = true)
+                        Box(Modifier.width(0.5.dp).height(16.dp).background(Color.White.copy(alpha = 0.18f)))
+                        IconButton(enabled = !detailBusy, onClick = { info = false }, modifier = Modifier.size(44.dp).semantics {
                             contentDescription = "收起照片信息"; selected = true
-                        }) { MediaIcon(MediaSymbol.INFO, filled = true) }
+                        }) { MediaIcon(MediaSymbol.INFO, viewerAccent, filled = true) }
                     }
-                    MediaGlassButton("删除", MediaSymbol.TRASH, detailsScene, { delete = true }, enabled = !remoteBusy && !detailBusy, surfaceColor = MediaColors.detailPanel.copy(.88f))
+                    MediaGlassButton("删除", MediaSymbol.TRASH, detailsScene, { delete = true }, enabled = !remoteBusy && !detailBusy, surfaceColor = MediaColors.overlayTint)
                 }
             }
         }
         if(privateConfirm) GlassConfirmation(scene,
             title=if(current.remote?.server?.privateMedia==true) "移出私密空间？" else "移入私密空间？",
-            message=if(current.remote?.server?.privateMedia==true) "移出后，此内容将恢复为普通可见内容。" else "移入后，需要验证账号密码才能查看。",
+            message=if(current.remote?.server?.privateMedia==true) "将恢复为普通可见。" else "移入后需验证密码查看。",
             confirmLabel="确认", media=true,
             onConfirm={privateConfirm=false;if(current.remote?.server?.privateMedia==true) remoteAction(AssetAction.PRIVATE,false) else privateAuthorization=true},
             onDismiss={privateConfirm=false})
         if(privateAuthorization) current.remote?.let {source -> com.yunai.phototube.ui.remote.PrivateMutationGate(source.server,onClose={privateAuthorization=false},onAuthorized={remoteAction(AssetAction.PRIVATE,true,it)})}
         if(delete) GlassConfirmation(scene, title="删除${if(current.video) "视频" else "照片"}？",
-            message=if(current.remote!=null) "移入回收站后可以恢复，NAS 原文件会保留。" else "从当前演示图库移除，可通过撤销恢复。",
+            message=if(current.remote!=null) "移入回收站后可恢复，不删原文件。" else "将从当前列表移除。",
             confirmLabel="删除", destructive=true, media=true,
             onConfirm={delete=false;if(current.remote!=null) remoteAction(AssetAction.TRASH) else {onDelete(current);close()}},
             onDismiss={delete=false})
         actionError?.let {message -> GlassConfirmation(scene, title="操作未完成", message=message, confirmLabel="好", cancelLabel=null, media=true,
             onConfirm={actionError=null}, onDismiss={actionError=null})}
-        if(shareError) GlassConfirmation(scene, title="分享未完成", message="暂时无法打开分享，请稍后再试。", confirmLabel="好", cancelLabel=null, media=true,
+        if(shareError) GlassConfirmation(scene, title="分享失败", message="请稍后再试。", confirmLabel="好", cancelLabel=null, media=true,
             onConfirm={shareError=false}, onDismiss={shareError=false})
     }
 }
 
-@Composable
-internal fun MediaGlassButton(label:String,symbol:MediaSymbol,backdrop:Backdrop,onClick:()->Unit,filled:Boolean=false,tint:Color=MediaColors.text,enabled:Boolean=true,surfaceColor:Color=MediaColors.scrim.copy(.24f)) {
-    LiquidButton({if(enabled) onClick()},backdrop,Modifier.size(48.dp).graphicsLayer {alpha=if(enabled) 1f else .35f}.semantics { contentDescription=label;if(!enabled) disabled() },shape=CircleShape,horizontalPadding=0.dp,surfaceColor=surfaceColor) {
-        MediaIcon(symbol,tint,filled)
-    }
-}
-@Composable
-internal fun Modifier.mediaGlass(scene:Backdrop,scrimAlpha:Float=.24f,surfaceColor:Color=MediaColors.scrim.copy(scrimAlpha)):Modifier {
-    val glass=LocalGlassAppearance.current
-    return drawBackdrop(backdrop=scene,shape={RoundedCornerShape(50)},
-        effects={vibrancy();blur(glass.blur.dp.toPx());lens(glass.refractionHeight.dp.toPx(),glass.refractionAmount.dp.toPx(),chromaticAberration=glass.dispersion)},
-        onDrawSurface={drawRect(surfaceColor)})
-}
-@Composable
-private fun MediaAction(label:String,symbol:MediaSymbol,onClick:()->Unit,filled:Boolean=false,tint:Color=MediaColors.text,enabled:Boolean=true) {
-    IconButton(enabled=enabled,onClick=onClick,modifier=Modifier.size(48.dp).semantics {contentDescription=label}) {
-        MediaIcon(symbol,tint,filled)
-    }
-}
-@Composable
-private fun Filmstrip(media:List<Photo>,current:Int,onSelect:(Int)->Unit) {
-    val state=rememberLazyListState()
-    LaunchedEffect(current) { state.animateScrollToItem((current-2).coerceAtLeast(0)) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val stripWidth = 52.dp + 30.dp*(media.size-1) + 4.dp*(media.size-1)
-    val inset = maxOf(24.dp,(maxWidth-stripWidth)/2)
-    LazyRow(Modifier.fillMaxWidth().height(58.dp).testTag("media-filmstrip"),state=state,contentPadding=PaddingValues(horizontal=inset),
-        horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-        itemsIndexed(media,key={_,photo->photo.id}) { index,photo ->
-            val width by animateDpAsState(if(index==current) 52.dp else 30.dp,spring(.85f,500f),label="filmstrip-width")
-            Box(Modifier.width(width).height(if(index==current) 52.dp else 42.dp).clip(RoundedCornerShape(6.dp))
-                .border(if(index==current) 2.dp else 0.dp,if(index==current) MediaColors.text else Color.Transparent,RoundedCornerShape(6.dp))
-                .clickable {onSelect(index)}.semantics {contentDescription="缩略图：${photo.name}";selected=index==current}) {
-                MediaArtwork(photo,Modifier.fillMaxSize(),description=null)
-                if(photo.video) Box(Modifier.align(Alignment.Center).size(18.dp)) { MediaIcon(MediaSymbol.PLAY) }
-            }
-        }
-    }
-}
-}
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VideoControls(playback:VideoPlayback,scene:Backdrop,landscape:Boolean,gestureSeek:Long?) {
-    var seeking by remember { mutableStateOf(false) }
-    var target by remember { mutableFloatStateOf(0f) }
-    val duration=playback.duration.coerceAtLeast(1L)
-    // Only the progress drawing observes this frame-rate state: no per-frame layout
-    // or whole-viewer recomposition, and no sampling of video images.
-    val framePosition=remember(playback) { mutableLongStateOf(playback.position) }
-    LaunchedEffect(playback,playback.playing) {
-        if(playback.playing) while(true) {
-            withInfiniteAnimationFrameNanos { framePosition.longValue=playback.player.currentPosition }
-        }
-    }
-    Column(Modifier.fillMaxWidth(if(landscape) .84f else 1f).padding(horizontal=if(landscape) 0.dp else 24.dp).testTag("viewer-video-controls")) {
-        Row(Modifier.fillMaxWidth().mediaGlass(scene).padding(horizontal=4.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically) {
-            MediaAction(if(playback.wantsPlay) "暂停视频" else "播放视频",if(playback.wantsPlay) MediaSymbol.PAUSE else MediaSymbol.PLAY,{playback.toggle()})
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().height(48.dp).testTag("video-timeline")
-                    .semantics {
-                        contentDescription="视频进度"
-                        progressBarRangeInfo=ProgressBarRangeInfo(playback.position.toFloat().coerceIn(0f,duration.toFloat()),0f..duration.toFloat())
-                        setProgress { value ->
-                            val position=value.coerceIn(0f,duration.toFloat()).toLong()
-                            playback.player.seekTo(position);playback.position=position;true
-                        }
-                    }
-                    .pointerInput(playback,duration) {
-                        awaitEachGesture {
-                            val down=awaitFirstDown(requireUnconsumed=false)
-                            down.consume()
-                            playback.player.pause()
-                            seeking=true
-                            fun seekTarget(x:Float) { target=(x/size.width).coerceIn(0f,1f)*duration }
-                            seekTarget(down.position.x)
-                            var releasedNormally=false
-                            try {
-                                do {
-                                    val event=awaitPointerEvent()
-                                    val change=event.changes.firstOrNull {it.id==down.id} ?: break
-                                    // Compose represents ACTION_CANCEL as an already-consumed up.
-                                    // A cancelled preview must never commit its target position.
-                                    if(change.isConsumed) break
-                                    seekTarget(change.position.x)
-                                    releasedNormally=change.changedToUp()
-                                    change.consume()
-                                } while(!releasedNormally)
-                            } finally {
-                                if(releasedNormally && !playback.released) {
-                                    playback.player.seekTo(target.toLong());playback.position=target.toLong()
-                                }
-                                seeking=false;playback.resumeAfterSeek()
-                            }
-                        }
-                    },contentAlignment=Alignment.Center) {
-                    Spacer(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).drawWithContent {
-                        drawRect(MediaColors.text.copy(.32f))
-                        val position=if(gestureSeek!=null) gestureSeek.toFloat() else if(seeking) target else if(playback.playing) framePosition.longValue.toFloat() else playback.position.toFloat()
-                        drawRect(MediaColors.text,size=androidx.compose.ui.geometry.Size(size.width*(position/duration).coerceIn(0f,1f),size.height))
-                    })
-                }
-                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { alpha=if(seeking) 1f else 0f },horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text(mediaTime(if(seeking) target.toLong() else playback.position),color=MediaColors.secondary,fontSize=11.sp)
-                    Text("−${mediaTime(duration-(if(seeking) target.toLong() else playback.position))}",color=MediaColors.secondary,fontSize=11.sp)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            MediaAction(if(playback.muted) "开启声音" else "静音",if(playback.muted) MediaSymbol.MUTED else MediaSymbol.SOUND,{playback.toggleSound()})
-        }
-        Spacer(Modifier.height(18.dp))
-    }
-}
 internal fun mediaStateLabel(state: String): String = when (state) {
     "BROWSABLE" -> "可查看"; "PROCESSING" -> "处理中"; "OFFLINE" -> "文件离线"
     "TRASHED" -> "已移入回收站"; "FAILED" -> "处理失败"; else -> "状态未知"
@@ -574,16 +460,4 @@ internal fun mediaSizeLabel(bytes: Long): String = when {
     bytes < 1048576 -> "%.1f KB".format(bytes / 1024.0)
     bytes < 1073741824 -> "%.1f MB".format(bytes / 1048576.0)
     else -> "%.1f GB".format(bytes / 1073741824.0)
-}
-
-
-@Composable
-internal fun MediaViewerHeading(date:String,subtitle:String,scene:Backdrop,glass:Boolean) {
-    Column(Modifier.testTag("media-heading").then(
-        if(glass) Modifier.mediaGlass(scene,scrimAlpha=MediaColors.readableScrimAlpha).padding(horizontal=24.dp,vertical=6.dp)
-        else Modifier.padding(horizontal=8.dp)),horizontalAlignment=Alignment.CenterHorizontally) {
-        Text(date,color=MediaColors.text,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-        Text(subtitle,color=MediaColors.secondary,fontSize=12.sp,maxLines=2,
-            overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    }
 }

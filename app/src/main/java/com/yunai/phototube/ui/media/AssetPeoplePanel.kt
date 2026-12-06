@@ -48,18 +48,16 @@ internal fun AssetPeoplePanel(source:RemoteMedia,onBusy:(Boolean)->Unit,onChange
     CompositionLocalProvider(LocalAppColors provides palette.colors,LocalDarkTheme provides true,LocalGlassPalette provides palette.glass) {
         MaterialTheme(colorScheme=palette.scheme) {
             Column(Modifier.fillMaxSize().background(MediaColors.background).navigationBarsPadding().imePadding().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("选择或移除人工关联。文件名提取的关系保留，需在相册内调整提取规则。",color=MediaColors.secondary,style=MaterialTheme.typography.bodySmall)
-                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let {Text(it,color=MediaColors.text)}
-                if(mustReload) GlassSettingsAction("重新读取关联",{revision++},enabled=!busy)
+                if(busy) com.yunai.phototube.ui.GlassInlineProgress()
+                error?.let {com.yunai.phototube.ui.GlassErrorBanner(it, retryLabel = if (mustReload) "重试" else "重试", onRetry = if (mustReload) ({ revision++ }) else null)}
                 if(!people.isNullOrEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max=168.dp)) {
                     items(people.orEmpty(),key={it.person.id}) {entry ->
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).padding(vertical=8.dp)) {
-                                Text(entry.person.name,color=MediaColors.text)
-                                Text(entry.sources.joinToString(" · ") {if(it=="MANUAL") "人工关联" else "文件名提取"},color=MediaColors.secondary,style=MaterialTheme.typography.bodySmall)
+                        Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(entry.person.name,color=MediaColors.text,fontWeight=androidx.compose.ui.text.font.FontWeight.Medium)
+                                Text(entry.sources.joinToString(" · ") {if(it=="MANUAL") "人工" else "文件名"},color=MediaColors.tertiary,style=MaterialTheme.typography.bodySmall)
                             }
-                            if("MANUAL" in entry.sources) TextButton({toggle(entry.person.id)},enabled=!busy && !mustReload) {Text("移除人工关联")}
+                            if("MANUAL" in entry.sources) TextButton({toggle(entry.person.id)},enabled=!busy && !mustReload) {Text("移除",color=MediaColors.destructive)}
                         }
                     }
                 }
