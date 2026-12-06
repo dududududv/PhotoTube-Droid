@@ -9,8 +9,14 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.media.*
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yunai.phototube.ui.theme.AppTheme
-import com.yunai.phototube.ui.GlassSettingsAction
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.SettingsKeyValueRow
 import com.yunai.phototube.ui.SettingsNavigationRow
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -56,24 +62,27 @@ internal fun JobAssetDetails(server: PhotoTubeServer, assetId: String, onClose: 
             error=if(problem is ServerError && problem.httpStatus in listOf(403,404)) "文件记录已删除或当前没有查看权限；不代表 NAS 原文件已删除。" else problem.message ?: "读取失败"
         } } finally { withContext(NonCancellable+Dispatchers.Main.immediate) { loading=false } }
     }
-    ManagementPage("失败文件",onClose) {
-        if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let { Text(it,color=AppTheme.colors.secondary); GlassSettingsAction("重新读取",{retry++},enabled=!loading) }
+    ManagementPage("失败文件",onClose,compactHeader=true) {
+        if(loading) GlassInlineProgress()
+        error?.let { GlassErrorBanner(it, retryLabel="重新读取", onRetry=if(!loading) ({retry++}) else null) }
         if(privateRequired) {
-            Text("这是私密文件，请解锁后查看。",color=AppTheme.colors.secondary)
-            SettingsNavigationRow("解锁私密空间",{privateOpen=true})
+            ManagementGroup("私密文件") {
+                SettingsNavigationRow("解锁私密空间",{privateOpen=true})
+            }
         }
         data?.let { detail ->
             ManagementGroup("文件信息") {
-                Text(detail.getString("fileName"),color=AppTheme.colors.text)
                 val ids=detail.optJSONArray("albumIds")?.let { array -> (0 until array.length()).map(array::getString) }
                 val names=albums.filter { it.id in ids.orEmpty() }
-                Text("相册："+when {ids==null->"暂无归属信息";ids.isEmpty()->"未加入相册";names.size!=ids.size->"部分相册暂时不可见";else->names.joinToString("、") {it.name}},color=AppTheme.colors.secondary)
-                SelectionContainer { Text(detail.optString("relativePath"),color=AppTheme.colors.text) }
-                Text("路径相对于媒体挂载目录。解析失败不会删除原文件。",color=AppTheme.colors.secondary)
-                GlassSettingsAction(if(copied) "已复制路径" else "复制路径",{clipboard.setText(AnnotatedString(detail.optString("relativePath")));copied=true})
+                SettingsKeyValueRow("文件名", detail.getString("fileName"))
+                SettingsKeyValueRow("相册", when {ids==null->"暂无";ids.isEmpty()->"未加入";names.size!=ids.size->"部分不可见";else->names.joinToString("、") {it.name}})
+                GlassHairlineDivider(startIndent = 0.dp)
+                SelectionContainer { Text(detail.optString("relativePath"),color=AppTheme.colors.secondary,fontSize=13.sp) }
+                GlassSecondaryButton(if(copied) "已复制路径" else "复制路径",{clipboard.setText(AnnotatedString(detail.optString("relativePath")));copied=true},Modifier.fillMaxWidth(),height=40.dp)
+                GlassHairlineDivider(startIndent = 0.dp)
                 SettingsNavigationRow("打开原文件",{viewing=true},enabled=detail.optString("state") !in listOf("OFFLINE","TRASHED"))
             }
+            Text("相对挂载目录路径 · 解析失败不删原文件",color=AppTheme.colors.tertiary,fontSize=12.sp)
         }
     }
     if(privateOpen) PrivateAccessScreen(server,onClose={privateOpen=false}) { privateServer,close -> JobAssetDetails(privateServer,assetId,close) }

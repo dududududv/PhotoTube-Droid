@@ -10,8 +10,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.yunai.phototube.data.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import com.yunai.phototube.ui.theme.AppTheme
-import com.yunai.phototube.ui.GlassSettingsAction
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 
 @Composable
 internal fun TrashClearScreen(server:PhotoTubeServer,onChanged:()->Unit,onClose:()->Unit) {
@@ -31,33 +35,33 @@ internal fun TrashClearScreen(server:PhotoTubeServer,onChanged:()->Unit,onClose:
         onDispose {lifecycle.removeObserver(observer);controller.close()}
     }
     val running=state.phase==TrashClearPhase.CLEARING
-    ManagementPage("清理全部回收站记录",onClose,dismissEnabled=!running,closeRequested=closeRequested,overlay={scene ->
+    ManagementPage("清理全部回收站记录",onClose,dismissEnabled=!running,closeRequested=closeRequested,compactHeader=true,overlay={scene ->
         if(confirm) com.yunai.phototube.ui.GlassConfirmation(scene,title="清除 ${state.stats.total} 项记录？",
-            message="包含尚未显示的回收站页面。这些记录和派生缓存无法恢复，但 NAS 原文件保留。之后新增的项目不会加入本次清理。",
+            message="不删原文件，已收集记录与缓存不可恢复。",
             confirmLabel="确认清除全部已收集记录",destructive=true,
             onConfirm={confirm=false;controller.execute()},onDismiss={confirm=false})
     }) {
-        Text("清除 PhotoTube 记录和派生缓存，不删除 NAS 原文件。以后扫描相同目录时，文件可能重新入库。",color=AppTheme.colors.secondary)
-        ManagementGroup(when(state.phase) {TrashClearPhase.COLLECTING->"正在统计全部页面";TrashClearPhase.READY->if(state.stats.total==0L) "无需清理" else "待确认范围";TrashClearPhase.CLEARING->"正在分批清理";else->"处理结果"}) {
-            Text("本次已收集 ${state.stats.total} 项",color=AppTheme.colors.text)
-            if(state.phase==TrashClearPhase.COLLECTING) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text("仅清除记录与缓存，保留 NAS 原文件",color=AppTheme.colors.tertiary,fontSize=13.sp)
+        ManagementGroup(when(state.phase) {TrashClearPhase.COLLECTING->"正在统计";TrashClearPhase.READY->if(state.stats.total==0L) "无需清理" else "待确认范围";TrashClearPhase.CLEARING->"正在分批清理";else->"处理结果"}) {
+            Text("已收集 ${state.stats.total} 项",color=AppTheme.colors.text,fontSize=15.sp,style=TextStyle(fontFeatureSettings="tnum"))
+            if(state.phase==TrashClearPhase.COLLECTING) GlassInlineProgress()
             if(running || state.phase==TrashClearPhase.FINISHED) {
                 val progress by animateFloatAsState(if(state.stats.total>0) state.stats.processed.toFloat()/state.stats.total else 0f,tween(300),label="trash-clear-progress")
-                LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth())
-                Text("已清除 ${state.stats.succeeded} · 失败 ${state.stats.failed} · 未确认 ${state.stats.unknown} · 待处理 ${state.stats.pending}",color=AppTheme.colors.secondary)
+                GlassInlineProgress(progress={progress})
+                Text("已清除 ${state.stats.succeeded} · 失败 ${state.stats.failed} · 未确认 ${state.stats.unknown} · 待处理 ${state.stats.pending}",color=AppTheme.colors.secondary,fontSize=13.sp,style=TextStyle(fontFeatureSettings="tnum"))
             }
-            state.message?.let {Text(it,color=AppTheme.colors.text)}
-            if(state.phase==TrashClearPhase.READY) Text(if(state.stats.total==0L) "回收站是空的" else "只处理这次收集的记录。之后新增的项目不会自动加入；执行时仍以服务器状态为准。",color=AppTheme.colors.secondary)
+            state.message?.let {Text(it,color=AppTheme.colors.text,fontSize=13.5.sp)}
+            if(state.phase==TrashClearPhase.READY) Text(if(state.stats.total==0L) "回收站是空的" else "仅处理本次收集项，后续新增不受影响",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
         }
-        state.failures.forEach {failure -> ManagementGroup(failure.name) {Text(failure.reason,color=AppTheme.colors.secondary)} }
-        if(state.stats.failed+state.stats.unknown>state.failures.size && state.failures.isNotEmpty()) Text("这里只展示前 ${state.failures.size} 项，请返回回收站核对其他记录。",color=AppTheme.colors.secondary)
+        state.failures.forEach {failure -> ManagementGroup(failure.name) {Text(failure.reason,color=AppTheme.colors.secondary,fontSize=13.sp)} }
+        if(state.stats.failed+state.stats.unknown>state.failures.size && state.failures.isNotEmpty()) Text("仅显示前 ${state.failures.size} 项失败",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
         when(state.phase) {
-            TrashClearPhase.COLLECTING -> GlassSettingsAction("取消统计", {controller.close();closeRequested=true}, enabled=!closeRequested)
-            TrashClearPhase.READY -> if (state.stats.total == 0L) GlassSettingsAction("返回回收站", {closeRequested=true}, enabled=!closeRequested)
-                else GlassSettingsAction("清除这 ${state.stats.total} 项记录", {confirm=true},enabled=!closeRequested,destructive=true)
-            TrashClearPhase.CLEARING -> GlassSettingsAction(if(stopping) "正在结束当前批次…" else "停止后续批次", {stopping=true;controller.stopAfterBatch()},enabled=!stopping)
-            TrashClearPhase.ERROR -> GlassSettingsAction("重新统计", {controller.collect()},enabled=!closeRequested)
-            TrashClearPhase.FINISHED -> GlassSettingsAction("返回回收站核对", {closeRequested=true},enabled=!closeRequested)
+            TrashClearPhase.COLLECTING -> GlassSecondaryButton("取消统计", {controller.close();closeRequested=true}, Modifier.fillMaxWidth(), enabled=!closeRequested)
+            TrashClearPhase.READY -> if (state.stats.total == 0L) GlassSecondaryButton("返回回收站", {closeRequested=true}, Modifier.fillMaxWidth(), enabled=!closeRequested)
+                else GlassPrimaryButton("清除这 ${state.stats.total} 项记录", {confirm=true}, Modifier.fillMaxWidth(), enabled=!closeRequested, destructive=true)
+            TrashClearPhase.CLEARING -> GlassSecondaryButton(if(stopping) "正在结束当前批次…" else "停止后续批次", {stopping=true;controller.stopAfterBatch()}, Modifier.fillMaxWidth(), enabled=!stopping)
+            TrashClearPhase.ERROR -> GlassPrimaryButton("重新统计", {controller.collect()}, Modifier.fillMaxWidth(), enabled=!closeRequested)
+            TrashClearPhase.FINISHED -> GlassPrimaryButton("返回回收站核对", {closeRequested=true}, Modifier.fillMaxWidth(), enabled=!closeRequested)
         }
     }
 }

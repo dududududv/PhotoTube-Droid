@@ -11,7 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Refresh
 import com.yunai.phototube.ui.icons.LibraryFolder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,18 +22,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.paging.*
 import androidx.paging.compose.*
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.media.*
 import com.yunai.phototube.ui.theme.AppTheme
+import com.yunai.phototube.ui.theme.cardBorderBrush
 import com.yunai.phototube.ui.GlassChoiceChip
-import com.yunai.phototube.ui.GlassSettingsAction
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPillTab
+import com.yunai.phototube.ui.SettingsChevron
+import com.yunai.phototube.ui.SettingsGroupCard
 import com.yunai.phototube.ui.SettingsNavigationRow
 import kotlinx.coroutines.*
 
@@ -43,12 +51,13 @@ internal fun DirectoryBrowser(server: PhotoTubeServer, onChanged: () -> Unit, on
     var photos by rememberConfigurationState(server) { mutableStateOf<DirectoryNode?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     val current = trail.lastOrNull()
-    ManagementPage("文件夹", onClose, scrollable = false,
-        onNavigateUp = if (trail.isEmpty()) null else { { trail = trail.dropLast(1) } }) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+    ManagementPage("文件夹", onClose, scrollable = false, compactHeader = true,
+        onNavigateUp = if (trail.isEmpty()) null else { { trail = trail.dropLast(1) } },
+        trailingActions = { scene -> ManagementIconButton(Icons.Rounded.Refresh, "刷新", scene, { revision++ }) }) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             GlassChoiceChip("媒体库",trail.isEmpty(),{trail=emptyList()})
             trail.forEachIndexed { index, node ->
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = AppTheme.colors.secondary, modifier = Modifier.size(16.dp))
+                SettingsChevron()
                 GlassChoiceChip(node.name,index==trail.lastIndex,{trail=trail.take(index+1)})
             }
         }
@@ -81,40 +90,31 @@ private fun DirectoryLevel(repository: DirectoryRepository, location: DirectoryN
     val folders = flow.collectAsLazyPagingItems()
     val colors = AppTheme.colors
     LazyColumn(Modifier.fillMaxSize().testTag("directory-list"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (location == null) "选择媒体库" else location.name, modifier = Modifier.weight(1f), color = colors.text, fontWeight = FontWeight.SemiBold)
-                Box(Modifier.width(88.dp)) { GlassSettingsAction("刷新",{current=null;folders.refresh()},enabled=folders.loadState.refresh !is LoadState.Loading) }
-            }
-            current?.let { node ->
-                if (node.kind != "ROOT") {
-                    Text("本层直接包含 ${node.directAssetCount} 项", color = colors.secondary)
-                    SettingsNavigationRow("查看照片与视频 · 包含子目录",{onPhotos(node)},enabled=node.online,modifier=Modifier.testTag("browse-directory-photos"))
+        current?.takeIf { it.kind != "ROOT" }?.let { node ->
+            item("browse-current") {
+                SettingsGroupCard(title = "本层 ${node.directAssetCount} 项") {
+                    SettingsNavigationRow("查看照片与视频", { onPhotos(node) }, enabled = node.online, value = "含子目录", modifier = Modifier.testTag("browse-directory-photos"))
                 }
             }
         }
         items(folders.itemCount, key = folders.itemKey { it.key }) { index -> folders[index]?.let { folder ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.group)
-                .clickable(enabled = folder.online) { onEnter(folder) }.testTag("directory-${folder.key}").padding(16.dp),
+            val shape = RoundedCornerShape(18.dp)
+            Row(Modifier.fillMaxWidth().clip(shape).background(colors.group).border(0.5.dp, colors.cardBorderBrush(), shape)
+                .clickable(enabled = folder.online) { onEnter(folder) }.testTag("directory-${folder.key}").padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(46.dp).clip(RoundedCornerShape(13.dp)).background(colors.accent.copy(.12f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.LibraryFolder, null, tint = colors.accent, modifier = Modifier.size(27.dp))
+                Icon(Icons.Rounded.LibraryFolder, null, tint = if (folder.online) colors.accent else colors.tertiary, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(folder.name, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (!folder.online) "离线" else "${folder.directAssetCount} 项${if (folder.hasChildren) " · 有子目录" else ""}", color = colors.tertiary, fontSize = 12.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(folder.name, color = colors.text, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(if (!folder.online) "媒体库离线" else "本层 ${folder.directAssetCount} 项${if (folder.hasChildren) " · 有子目录" else ""}", color = colors.secondary)
-                }
-                if (folder.online) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.secondary, modifier = Modifier.size(20.dp))
+                if (folder.online) SettingsChevron()
             }
         } }
-        if (folders.loadState.refresh is LoadState.Loading || folders.loadState.append is LoadState.Loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (folders.loadState.refresh is LoadState.Loading || folders.loadState.append is LoadState.Loading) item { GlassInlineProgress() }
         val failure = (folders.loadState.refresh as? LoadState.Error) ?: (folders.loadState.append as? LoadState.Error)
-        if (failure != null) item { Column {
-            Text(failure.error.message ?: "目录加载失败", color = colors.text)
-            GlassSettingsAction("重试",folders::retry)
-        } }
+        if (failure != null) item { GlassErrorBanner(failure.error.message ?: "目录加载失败", onRetry = folders::retry) }
         if (folders.loadState.refresh is LoadState.NotLoading && folders.itemCount == 0) item {
-            Text(if (location == null) "没有可浏览的媒体库" else "没有子目录，可查看本目录的照片与视频。", color = colors.secondary)
+            GlassEmptyState(if (location == null) "没有可浏览的媒体库" else "没有子目录")
         }
     }
 }
@@ -145,30 +145,27 @@ internal fun ScopedMediaGallery(server: PhotoTubeServer, filters: WallFilters, t
         catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { withContext(Dispatchers.Main.immediate) { summaryError = true } }
     }
-    ManagementPage(title, onClose, scrollable = false) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("${count?.let { "$it 项 · " }.orEmpty()}$description", color = AppTheme.colors.secondary, modifier = Modifier.weight(1f))
-            Box(Modifier.width(88.dp)) { GlassSettingsAction("选择",{selecting=true},enabled=count!=null && count!!>0,
-                modifier=Modifier.testTag("$gridTag-select")) }
-        }
-        if (summaryError) GlassSettingsAction("数量读取失败 · 重试",{revision++})
-        LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.weight(1f).testTag(gridTag), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    ManagementPage(title, onClose, scrollable = false, compactHeader = true, horizontalInset = PhotoWallMetrics.horizontalInset, trailingActions = { scene ->
+        GlassPillTab("选择", selected = false, enabled = count != null && count!! > 0, onClick = { selecting = true }, leadingIcon = Icons.Rounded.Check, modifier = Modifier.testTag("$gridTag-select"))
+    }) {
+        Text(
+            "${count?.let { "$it 项 · " }.orEmpty()}$description",
+            color = AppTheme.colors.tertiary, fontSize = 12.5.sp, style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier.padding(horizontal = PhotoWallMetrics.headerInset - PhotoWallMetrics.horizontalInset),
+        )
+        if (summaryError) GlassErrorBanner("数量读取失败", Modifier.padding(horizontal = 14.dp), onRetry = { revision++ })
+        LazyVerticalGrid(GridCells.Fixed(3), Modifier.weight(1f).testTag(gridTag), horizontalArrangement = Arrangement.spacedBy(PhotoWallMetrics.gap), verticalArrangement = Arrangement.spacedBy(PhotoWallMetrics.gap)) {
             items(items.itemCount, key = items.itemKey { it.id }) { index ->
                 (if (viewer == null) items[index] else items.peek(index))?.let { asset ->
-                    AssetThumbnail(asset, server, Modifier.fillMaxWidth().aspectRatio(1f)
+                    AssetThumbnail(asset, server, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(PhotoWallMetrics.tileCorner))
                         .mediaBounds(asset.id, bounds)
                         .clickable { viewer = PagedViewerSession.create(items, { it }, server, asset, bounds) })
                 }
             }
-            if (items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item(span = { GridItemSpan(maxLineSpan) }) { GlassInlineProgress(Modifier.padding(16.dp)) }
             val failure = (items.loadState.refresh as? LoadState.Error) ?: (items.loadState.append as? LoadState.Error)
-            if (failure != null) item(span = { GridItemSpan(maxLineSpan) }) { Column {
-                Text(failure.error.message ?: "照片加载失败", color = AppTheme.colors.text)
-                GlassSettingsAction("重试",items::retry)
-            } }
-            if (items.loadState.refresh is LoadState.NotLoading && items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(emptyText, color = AppTheme.colors.secondary)
-            }
+            if (failure != null) item(span = { GridItemSpan(maxLineSpan) }) { GlassErrorBanner(failure.error.message ?: "照片加载失败", Modifier.padding(14.dp), onRetry = items::retry) }
+            if (items.loadState.refresh is LoadState.NotLoading && items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) { GlassEmptyState(emptyText) }
         }
     }
     viewer?.let { PagedMediaViewer(it, onClose = { viewer = null }, onRemoteChanged = { items.refresh(); revision++; onChanged() }) }

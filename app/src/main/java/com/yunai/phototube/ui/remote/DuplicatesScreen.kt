@@ -20,9 +20,23 @@ import androidx.paging.compose.*
 import coil3.compose.AsyncImage
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.media.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import com.yunai.phototube.ui.theme.AppTheme
+import com.yunai.phototube.ui.theme.cardBorderBrush
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.GlassStatusBadge
 import com.yunai.phototube.ui.GlassSwitchRow
-import com.yunai.phototube.ui.GlassSettingsAction
+import com.yunai.phototube.ui.SettingsChevron
+import com.yunai.phototube.ui.SettingsGroupCard
 import kotlinx.coroutines.*
 
 @Composable
@@ -33,35 +47,35 @@ internal fun DuplicatesScreen(server:PhotoTubeServer,onClose:()->Unit,onLibraryC
     val flow=rememberConfigurationPaging(server to includeReviewed, enabled = !server.privateMedia) {Pager(PagingConfig(100,initialLoadSize=100,maxSize=500,enablePlaceholders=false)) {AlbumPagingSource {cursor -> repository.groups(includeReviewed,cursor)}}.flow}
     val groups=flow.collectAsLazyPagingItems()
     val context=LocalContext.current
-    ManagementPage(if(server.privateMedia) "私密重复照片" else "完全重复",onClose,scrollable=false,showTitle=false) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("duplicate-groups"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    ManagementPage(if(server.privateMedia) "私密重复照片" else "完全重复",onClose,scrollable=false,compactHeader=true,trailingActions={scene ->
+        ManagementIconButton(Icons.Rounded.Refresh,"刷新",scene,groups::refresh,enabled=groups.loadState.refresh !is LoadState.Loading)
+    }) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("duplicate-groups"),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             item("heading") {
-                Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    ManagementTitle(if(server.privateMedia) "私密重复照片" else "完全重复")
-                    if(server.privateMedia) Text("仅比较私密空间内的副本，不与普通照片混合计数。",color=AppTheme.colors.secondary)
-                    Text("内容完全相同的文件。这里只核对副本和管理提醒，不会自动删除原文件。",color=AppTheme.colors.secondary)
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AppTheme.colors.group)
-                        .padding(horizontal=14.dp,vertical=4.dp)) {
-                        GlassSwitchRow("包括已保留的组",includeReviewed,{includeReviewed=it})
-                    }
+                Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if(server.privateMedia) Text("仅比较私密空间内副本",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
+                    SettingsGroupCard { GlassSwitchRow("包括已保留的组",includeReviewed,{includeReviewed=it}) }
                 }
             }
             items(groups.itemCount,key=groups.itemKey {it.hash}) {index -> groups[index]?.let {group ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AppTheme.colors.group).clickable {selected=group}.testTag("duplicate-group-${group.hash}").padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                    AsyncImage(repository.thumbnail(group),group.fileName,imageLoader=server.imageLoader,contentScale=ContentScale.Crop,modifier=Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)))
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text(group.fileName,maxLines=2,color=AppTheme.colors.text)
-                        Text("${group.count} 份副本 · 理论可节省 ${android.text.format.Formatter.formatFileSize(context,group.bytes)}",color=AppTheme.colors.secondary)
-                        if(group.reviewedAt!=null) Text("已保留全部副本",color=AppTheme.colors.secondary)
+                val shape = RoundedCornerShape(18.dp)
+                Row(Modifier.fillMaxWidth().clip(shape).background(AppTheme.colors.group).border(0.5.dp,AppTheme.colors.cardBorderBrush(),shape)
+                    .clickable {selected=group}.testTag("duplicate-group-${group.hash}").padding(12.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    AsyncImage(repository.thumbnail(group),group.fileName,imageLoader=server.imageLoader,contentScale=ContentScale.Crop,modifier=Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(AppTheme.colors.subtle))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(group.fileName,maxLines=2,overflow=TextOverflow.Ellipsis,color=AppTheme.colors.text,fontSize=14.5.sp,fontWeight=FontWeight.Medium)
+                        Text("${group.count} 份 · 可省 ${android.text.format.Formatter.formatFileSize(context,group.bytes)}",color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                        if(group.reviewedAt!=null) GlassStatusBadge("已保留全部副本",AppTheme.colors.secondary)
                     }
+                    SettingsChevron()
                 }
             } }
-            if(groups.loadState.refresh is LoadState.Loading || groups.loadState.append is LoadState.Loading) item {LinearProgressIndicator(Modifier.fillMaxWidth())}
+            if(groups.loadState.refresh is LoadState.Loading || groups.loadState.append is LoadState.Loading) item {GlassInlineProgress()}
             val error=(groups.loadState.refresh as? LoadState.Error) ?: (groups.loadState.append as? LoadState.Error)
-            if(error!=null) item {Text(error.error.message ?: "加载失败");GlassSettingsAction("重试",groups::retry)}
-            if(groups.loadState.refresh is LoadState.NotLoading && groups.itemCount==0) item {Text(if(includeReviewed) "没有完全重复的文件" else "没有待处理的重复组",color=AppTheme.colors.secondary)}
+            if(error!=null) item {GlassErrorBanner(error.error.message ?: "加载失败",onRetry=groups::retry)}
+            if(groups.loadState.refresh is LoadState.NotLoading && groups.itemCount==0) item {GlassEmptyState(if(includeReviewed) "没有完全重复的文件" else "没有待处理的重复组")}
         }
-        GlassSettingsAction("刷新",groups::refresh,enabled=groups.loadState.refresh !is LoadState.Loading)
     }
     selected?.let {group -> DuplicateMembers(repository,group,onChanged={groups.refresh()},onLibraryChanged=onLibraryChanged,onClose={selected=null;groups.refresh()})}
 }
@@ -76,36 +90,45 @@ private fun DuplicateMembers(repository:DuplicatesRepository,group:DuplicateGrou
     var viewer by rememberConfigurationState(repository.server to group.hash, enabled = !repository.server.privateMedia) {mutableStateOf<PagedViewerSession?>(null)}
     BindPagedViewer(viewer, members) { it }
     val scope=rememberCoroutineScope()
-    ManagementPage("重复组",onClose,dismissEnabled=!busy,scrollable=false,showTitle=false) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("duplicate-members"),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    ManagementPage("重复组",onClose,dismissEnabled=!busy,scrollable=false,compactHeader=true) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("duplicate-members"),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             item("heading") {
-                Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    ManagementTitle("重复组")
-                    Text("同组文件内容完全一致；保留操作只关闭提醒。有新副本时会再次提醒。",color=AppTheme.colors.secondary)
-                    Text("最近变化：${taskTimestamp(group.changedAt)}",color=AppTheme.colors.secondary)
-                    error?.let {Text(it,color=AppTheme.colors.text)}
-                    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    Text("最近变化 ${taskTimestamp(group.changedAt)} · 保留仅关闭提醒",color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                    error?.let {GlassErrorBanner(it)}
+                    if(busy) GlassInlineProgress()
                 }
             }
             items(members.itemCount,key=members.itemKey {it.id}) {index -> (if(viewer!=null) members.peek(index) else members[index])?.let {asset ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AppTheme.colors.group).clickable(enabled=!busy) {
+                val shape = RoundedCornerShape(18.dp)
+                Row(Modifier.fillMaxWidth().clip(shape).background(AppTheme.colors.group).border(0.5.dp,AppTheme.colors.cardBorderBrush(),shape).clickable(enabled=!busy) {
                     viewer=PagedViewerSession.create(members,{it},repository.server,asset,emptyMap())
-                }.testTag("duplicate-media-${asset.id}").padding(14.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                    AsyncImage(repository.server.thumbnail(asset),asset.fileName,imageLoader=repository.server.imageLoader,contentScale=ContentScale.Crop,modifier=Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)))
-                    Column(Modifier.weight(1f)) {Text(asset.fileName,color=AppTheme.colors.text);Text(taskTimestamp(asset.takenAt),color=AppTheme.colors.secondary);Text("查看详情与文件信息",color=AppTheme.colors.secondary)}
+                }.testTag("duplicate-media-${asset.id}").padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    AsyncImage(repository.server.thumbnail(asset),asset.fileName,imageLoader=repository.server.imageLoader,contentScale=ContentScale.Crop,modifier=Modifier.size(60.dp).clip(RoundedCornerShape(11.dp)).background(AppTheme.colors.subtle))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Text(asset.fileName,color=AppTheme.colors.text,fontSize=14.5.sp,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        Text(taskTimestamp(asset.takenAt),color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                    }
+                    SettingsChevron()
                 }
             } }
-            if(members.loadState.refresh is LoadState.Loading || members.loadState.append is LoadState.Loading) item {LinearProgressIndicator(Modifier.fillMaxWidth())}
+            if(members.loadState.refresh is LoadState.Loading || members.loadState.append is LoadState.Loading) item {GlassInlineProgress()}
             val loadError=(members.loadState.refresh as? LoadState.Error) ?: (members.loadState.append as? LoadState.Error)
-            if(loadError!=null) item {Text(loadError.error.message ?: "加载失败");GlassSettingsAction("重试",members::retry,enabled=!busy)}
-            if(members.loadState.refresh is LoadState.NotLoading && members.itemCount==0) item {Text("此组已不足两项，请返回刷新重复组。",color=AppTheme.colors.secondary)}
+            if(loadError!=null) item {GlassErrorBanner(loadError.error.message ?: "加载失败",onRetry=if(!busy) members::retry else null)}
+            if(members.loadState.refresh is LoadState.NotLoading && members.itemCount==0) item {GlassEmptyState("此组已不足两项")}
         }
-        GlassSettingsAction(if(reviewed) "恢复重复提醒" else "保留全部副本",{val keep=!reviewed;busy=true;error=null;scope.launch {
-            try {repository.review(group.hash,keep);withContext(Dispatchers.Main.immediate) {reviewed=keep;onChanged()}}
-            catch(cancel:CancellationException) {throw cancel}
-            catch(problem:Exception) {error=problem.message}
-            finally {busy=false}
-        }},enabled=!busy && members.itemCount>0)
+        val onToggleReview = {
+            val keep=!reviewed;busy=true;error=null
+            scope.launch {
+                try {repository.review(group.hash,keep);withContext(Dispatchers.Main.immediate) {reviewed=keep;onChanged()}}
+                catch(cancel:CancellationException) {throw cancel}
+                catch(problem:Exception) {error=problem.message}
+                finally {busy=false}
+            }
+            Unit
+        }
+        if (reviewed) GlassSecondaryButton("恢复重复提醒", onToggleReview, Modifier.fillMaxWidth(), enabled = !busy && members.itemCount > 0)
+        else GlassPrimaryButton("保留全部副本", onToggleReview, Modifier.fillMaxWidth(), enabled = !busy && members.itemCount > 0)
     }
     viewer?.let {request -> PagedMediaViewer(request,onClose={viewer=null},onRemoteChanged={members.refresh();onChanged();onLibraryChanged()})}
 }

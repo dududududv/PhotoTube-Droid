@@ -9,8 +9,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.ui.GlassTextField
-import com.yunai.phototube.ui.GlassSettingsAction
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.theme.AppTheme
 import kotlinx.coroutines.*
@@ -52,29 +59,29 @@ internal fun OriginalDeleteScreen(server: PhotoTubeServer, initialIds: Set<Strin
         val frozen=confirmation ?: return@LaunchedEffect
         while(true) { expired=!Instant.now().isBefore(frozen.expiresAt); if(expired) break; delay(1000) }
     }
-    ManagementPage("删除 NAS 原文件", onClose, dismissEnabled=!busy, secure=true) {
-        Text("此操作会永久删除 NAS 文件及对应记录，无法从回收站恢复。", color=AppTheme.colors.text)
-        if(enabled==null && !capabilityError) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(enabled==false) Text("服务器未启用原文件删除。",color=AppTheme.colors.secondary)
-        if(capabilityError) {Text("无法确认删除能力，请重试。",color=AppTheme.colors.secondary);GlassSettingsAction("重新检查", {reload++})}
-        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let {Text(it,color=AppTheme.colors.text)}
-        result?.let { value -> ManagementGroup("最近确认的整批结果") {
-            Text("成功 ${value.succeeded.size} 项 · 失败 ${value.failed.size} 项",color=AppTheme.colors.text)
-            value.failed.forEach { failure -> Text("${failure.message}（${failure.code}）",color=AppTheme.colors.secondary) }
-            Text("失败或未确认的项目需重新验证后核对，不要用清除记录绕过未完成的原文件删除。",color=AppTheme.colors.secondary)
+    ManagementPage("删除 NAS 原文件", onClose, dismissEnabled=!busy, secure=true, compactHeader=true) {
+        Text("将永久删除 NAS 原文件与记录，无法恢复", color=AppTheme.colors.destructive, fontSize=13.5.sp)
+        if(enabled==null && !capabilityError) GlassInlineProgress()
+        if(enabled==false) Text("服务器未启用原文件删除",color=AppTheme.colors.secondary,fontSize=14.sp)
+        if(capabilityError) GlassErrorBanner("无法确认删除能力", retryLabel="重新检查", onRetry={reload++})
+        if(busy) GlassInlineProgress()
+        error?.let {GlassErrorBanner(it)}
+        result?.let { value -> ManagementGroup("整批结果") {
+            Text("成功 ${value.succeeded.size} · 失败 ${value.failed.size}",color=AppTheme.colors.text,fontSize=14.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
+            value.failed.forEach { failure -> Text("${failure.message}（${failure.code}）",color=AppTheme.colors.secondary,fontSize=13.sp) }
+            Text("未完成项需重新验证后核对",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
         } }
         if(enabled==true && result!=null && ids.isEmpty() && confirmation==null) {
-            Text("本批次已完成",color=AppTheme.colors.text)
-            GlassSettingsAction("完成", onClose)
+            Text("本批次已完成",color=AppTheme.colors.accentSoft,fontSize=14.5.sp)
+            GlassPrimaryButton("完成", onClose, Modifier.fillMaxWidth())
         } else if(enabled==true) {
             val frozen=confirmation
             if(frozen==null) ManagementGroup("验证当前账号") {
-                Text("本次选择 ${ids.size} 项，每次最多选择 20 项。恢复未完成批次时，服务端可能返回更多文件，下一步会展示完整清单。",color=AppTheme.colors.secondary)
+                Text("已选 ${ids.size} 项（每批最多 20 项）",color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
                 GlassTextField(password,{password=it;error=null},"当前密码",singleLine=true,
                     enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,autoCorrectEnabled=false),modifier=Modifier.fillMaxWidth().testTag("delete-original-password"))
-                if(waitSeconds>0) Text("请在 $waitSeconds 秒后重新验证",color=AppTheme.colors.secondary)
-                GlassSettingsAction("验证并查看文件清单", {
+                if(waitSeconds>0) Text("请在 $waitSeconds 秒后重新验证",color=AppTheme.colors.warning,fontSize=13.sp)
+                GlassPrimaryButton("验证并查看文件清单", {
                     val supplied=password;val requested=generation
                     password="";busy=true;error=null
                     scope.launch {
@@ -95,20 +102,22 @@ internal fun OriginalDeleteScreen(server: PhotoTubeServer, initialIds: Set<Strin
                     }
                 },enabled=!busy && waitSeconds==0L && ids.size in 1..20 && password.codePointCount(0,password.length) in 1..1024,modifier=Modifier.fillMaxWidth())
             } else {
-                ManagementGroup("服务端确认的文件清单") {
-                    Text("${frozen.assetCount} 项资产 · ${frozen.fileCount} 个文件 · ${frozen.totalBytes} 字节",color=AppTheme.colors.text)
-                    Text("凭证有效至 ${taskTimestamp(frozen.expiresAt.toString())}",color=AppTheme.colors.secondary)
-                    if(frozen.items.map {it.assetId}.toSet()!=ids) Text("这是服务端返回的完整待处理批次，与刚才的选择不同。请核对全部文件。",color=AppTheme.colors.text)
-                    frozen.items.forEach { item -> Column {
-                        Text(item.name,color=AppTheme.colors.text)
-                        Text(item.path,color=AppTheme.colors.secondary)
-                        Text("${item.bytes} 字节",color=AppTheme.colors.secondary)
-                    } }
+                ManagementGroup("文件清单") {
+                    Text("${frozen.assetCount} 项 · ${frozen.fileCount} 个文件 · ${frozen.totalBytes} 字节",color=AppTheme.colors.text,fontSize=14.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                    Text("有效至 ${taskTimestamp(frozen.expiresAt.toString())}",color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                    if(frozen.items.map {it.assetId}.toSet()!=ids) Text("服务端返回完整待处理批次，与所选不同，请核对。",color=AppTheme.colors.warning,fontSize=13.sp)
+                    frozen.items.forEachIndexed { idx, item ->
+                        if (idx > 0) GlassHairlineDivider(startIndent = 0.dp)
+                        Column {
+                            Text(item.name,color=AppTheme.colors.text,fontSize=14.sp)
+                            Text("${item.path} · ${item.bytes} B",color=AppTheme.colors.tertiary,fontSize=12.sp)
+                        }
+                    }
                 }
-                if(expired) Text("确认凭证已过期，请重新验证。",color=AppTheme.colors.text)
-                Text("请逐字输入：${frozen.phrase}",color=AppTheme.colors.text)
+                if(expired) GlassErrorBanner("确认凭证已过期，请重新验证")
+                Text("逐字输入：${frozen.phrase}",color=AppTheme.colors.text,fontSize=14.sp)
                 GlassTextField(phrase,{phrase=it},"确认短语",enabled=!busy && !expired,singleLine=true,modifier=Modifier.fillMaxWidth().testTag("delete-original-phrase"))
-                GlassSettingsAction("永久删除清单中的原文件", {
+                GlassPrimaryButton("永久删除清单中的原文件", {
                     val supplied=phrase;phrase="";busy=true;error=null
                     scope.launch {
                         try {val value=repository.execute(frozen,supplied);withContext(Dispatchers.Main.immediate) {
@@ -129,10 +138,10 @@ internal fun OriginalDeleteScreen(server: PhotoTubeServer, initialIds: Set<Strin
                         finally {withContext(Dispatchers.Main.immediate) {busy=false}}
                     }
                 },enabled=!busy && !expired && phrase==frozen.phrase,destructive=true,modifier=Modifier.fillMaxWidth())
-                GlassSettingsAction("重新验证未完成项", {
+                GlassSecondaryButton("重新验证未完成项", {
                     ids=(frozen.items.map {it.assetId}.toSet()-result?.succeeded.orEmpty()).take(20).toSet()
                     confirmation=null;phrase="";password="";generation++;error=null
-                },enabled=!busy)
+                },Modifier.fillMaxWidth(),enabled=!busy)
             }
         }
     }

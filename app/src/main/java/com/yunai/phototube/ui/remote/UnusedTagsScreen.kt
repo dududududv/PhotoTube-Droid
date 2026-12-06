@@ -9,7 +9,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.yunai.phototube.data.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
 import com.yunai.phototube.ui.GlassOptionRow
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.ui.GlassSettingsAction
 import com.yunai.phototube.ui.state.rememberConfigurationState
 import com.yunai.phototube.ui.theme.AppTheme
@@ -44,10 +53,12 @@ internal fun UnusedTagsScreen(server: PhotoTubeServer, onChanged: () -> Unit, on
         finally { busy = false }
     }
     LaunchedEffect(Unit) { if (state.page == null && !state.uncertain) load(null) }
-    ManagementPage("清理未使用标签", onClose, dismissEnabled = !busy, scrollable = false, overlay = { scene ->
+    ManagementPage("清理未使用标签", onClose, dismissEnabled = !busy, scrollable = false, compactHeader = true, trailingActions = { scene ->
+        ManagementIconButton(Icons.Rounded.Refresh, "刷新候选", scene, { scope.launch { load(null, reset = true) } }, enabled = !busy)
+    }, overlay = { scene ->
         confirm?.let { snapshot -> com.yunai.phototube.ui.GlassConfirmation(scene,
             title = "清理 ${snapshot.size} 个标签？",
-            message = "仅清理已选择且仍无引用的标签。期间名称、更新时间或引用发生变化的标签会被跳过。",
+            message = "仅清理仍无引用的标签，已变化的会自动跳过。",
             confirmLabel = "确认清理", destructive = true, onDismiss = { confirm = null }, onConfirm = {
                 confirm = null; busy = true; state.uncertain = true; state.error = null; state.result = null; state.submitted = snapshot
                 scope.launch {
@@ -64,31 +75,31 @@ internal fun UnusedTagsScreen(server: PhotoTubeServer, onChanged: () -> Unit, on
     }) {
         LazyColumn(Modifier.weight(1f).testTag("unused-tags-list"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("仅显示确认没有引用的标签。照片、文件和使用中的标签不受影响。", color = AppTheme.colors.secondary)
-                    Text("当前可清理 ${state.page?.total ?: "—"} 个", color = AppTheme.colors.text)
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    state.error?.let { Text(it, color = AppTheme.colors.text) }
-                    if (state.uncertain) Text("清理结果尚未确认，请刷新候选后重新核对，不会自动重试。", color = AppTheme.colors.secondary)
-                    if (state.error != null && !state.uncertain) {
-                        GlassSettingsAction("重试当前页", { scope.launch { load(state.cursor) } }, enabled = !busy)
-                    } else {
-                        GlassSettingsAction("刷新候选", { scope.launch { load(null, reset = true) } }, enabled = !busy)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "可清理 ${state.page?.total ?: "—"} 个" + if (state.selected.isNotEmpty()) " · 已选 ${state.selected.size}（上限 500）" else "",
+                        color = AppTheme.colors.secondary, fontSize = 13.5.sp, style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                    if (busy) GlassInlineProgress()
+                    state.error?.let {
+                        GlassErrorBanner(
+                            message = if (state.uncertain) "$it\n结果未确认，请刷新核对" else it,
+                            retryLabel = if (state.uncertain) "刷新候选" else "重试当前页",
+                            onRetry = if (!busy) ({ scope.launch { if (state.uncertain) load(null, reset = true) else load(state.cursor) } }) else null,
+                        )
                     }
                     if (state.selected.isNotEmpty()) {
-                        Text("已选 ${state.selected.size} 个 · 每次最多 500 个", color = AppTheme.colors.secondary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) { GlassSettingsAction("取消选择", { state.selected = emptyMap() }, enabled = !busy) }
-                            Box(Modifier.weight(1f)) { GlassSettingsAction("清理已选 ${state.selected.size} 个", { confirm = state.selected.values.toList() }, enabled = !busy && !state.uncertain, destructive = true) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassSecondaryButton("取消选择", { state.selected = emptyMap() }, Modifier.weight(1f), enabled = !busy, height = 42.dp)
+                            GlassPrimaryButton("清理 ${state.selected.size} 个", { confirm = state.selected.values.toList() }, Modifier.weight(1f), enabled = !busy && !state.uncertain, height = 42.dp, destructive = true)
                         }
                     }
                 }
             }
             state.result?.let { result ->
                 item { ManagementGroup("上次清理结果") {
-                    Text("已清理 ${result.deleted.size} 个 · 跳过 ${result.skipped.size} 个", color = AppTheme.colors.text)
-                    Text("跳过项可能已变化、已有引用或已不存在；请重新预览后决定。", color = AppTheme.colors.secondary)
-                    GlassSettingsAction("收起结果", { state.result = null; state.submitted = emptyList() }, enabled = !busy)
+                    Text("已清理 ${result.deleted.size} 个 · 跳过 ${result.skipped.size} 个", color = AppTheme.colors.text, fontSize = 14.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                    GlassSecondaryButton("收起结果", { state.result = null; state.submitted = emptyList() }, enabled = !busy, height = 36.dp)
                 } }
                 items(state.submitted, key = { "result-${it.id}" }) { tag ->
                     Text("${tag.name} · ${if (tag.id in result.deleted) "已清理" else "已跳过"}", color = AppTheme.colors.secondary)
@@ -101,8 +112,8 @@ internal fun UnusedTagsScreen(server: PhotoTubeServer, onChanged: () -> Unit, on
                     modifier = Modifier.testTag("unused-tag-${tag.id}"))
             }
             item {
-                if (state.page?.items?.isEmpty() == true) Text("没有可清理的标签", color = AppTheme.colors.secondary)
-                state.page?.cursor?.let { next -> GlassSettingsAction("下一页", { scope.launch { load(next) } }, enabled = !busy && !state.uncertain) }
+                if (state.page?.items?.isEmpty() == true) GlassEmptyState("没有可清理的标签")
+                state.page?.cursor?.let { next -> GlassSecondaryButton("下一页", { scope.launch { load(next) } }, Modifier.fillMaxWidth(), enabled = !busy && !state.uncertain) }
             }
         }
     }
