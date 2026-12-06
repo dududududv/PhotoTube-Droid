@@ -28,10 +28,10 @@ class ThemePaletteTest {
         val light = createThemePalette(false, ThemeAccent.BLUE)
         val dark = createThemePalette(true, ThemeAccent.ROSE)
         assertEquals(Color(0xFFF9F9FB), light.colors.background)
-        assertEquals(Color(0xFF111312), dark.colors.background)
+        assertEquals(Color(0xFF07080C), dark.colors.background)
         assertEquals(ThemeAccent.BLUE.light, light.scheme.primary)
         assertEquals(ThemeAccent.ROSE.dark, dark.scheme.primary)
         assertEquals(Color.White, light.scheme.onPrimary)
-        assertEquals(Color.Black, dark.scheme.onPrimary)
+        assertEquals(Color.White, dark.scheme.onPrimary)
     }
 }

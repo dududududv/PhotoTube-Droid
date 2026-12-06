@@ -1,27 +1,35 @@
 package com.yunai.phototube.ui.remote
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.kyant.backdrop.Backdrop
 import com.yunai.phototube.ui.GlassActionMenu
 import com.yunai.phototube.ui.GlassMenuAction
-import com.yunai.phototube.ui.theme.AppTheme
+import com.yunai.phototube.ui.GlassPillTab
 
-/** Small anchored selector; options appear only while making a choice. */
+/** Sleek pill selector anchored to a Findroid-style AGSL popover menu. */
 @Composable
-internal fun CompactChoiceMenu(label:String,backdrop:Backdrop,actions:List<GlassMenuAction>) {
-    var expanded by remember {mutableStateOf(false)}
+internal fun CompactChoiceMenu(
+    label: String,
+    backdrop: Backdrop,
+    actions: List<GlassMenuAction>,
+    active: Boolean = false,
+) {
+    var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton({expanded=true},contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)) {
-            Text(label,color=AppTheme.colors.accent,fontSize=14.sp)
-            Icon(Icons.Rounded.KeyboardArrowDown,null,Modifier.padding(start=4.dp).size(16.dp),tint=AppTheme.colors.accent)
-        }
-        GlassActionMenu(expanded,{expanded=false},backdrop,actions)
+        GlassPillTab(
+            text = label,
+            selected = active || expanded,
+            onClick = { expanded = true },
+            trailingIcon = Icons.Rounded.KeyboardArrowDown,
+            compact = true,
+        )
+        GlassActionMenu(expanded, { expanded = false }, backdrop, actions)
     }
 }
