@@ -145,7 +145,7 @@ fun LiquidSlider(
                             currentOnChange(targetValue)
                         }
                     }
-                    .height(6f.dp)
+                    .height(5f.dp)
                     .fillMaxWidth()
             )
 
@@ -153,7 +153,7 @@ fun LiquidSlider(
                 Modifier
                     .clip(Capsule())
                     .background(accentColor)
-                    .height(6f.dp)
+                    .height(5f.dp)
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         val width = (constraints.maxWidth * dampedDragAnimation.progress).fastRoundToInt()
@@ -197,16 +197,17 @@ fun LiquidSlider(
                     },
                     highlight = {
                         val progress = dampedDragAnimation.pressProgress
-                        Highlight.Ambient.copy(
-                            width = Highlight.Ambient.width / 1.5f,
-                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = progress
+                        crystalHighlight(
+                            dark = palette.isDark,
+                            intensity = lerp(0.35f, 0.92f, progress),
+                            small = true,
+                            pressProgress = progress,
                         )
                     },
                     shadow = {
                         Shadow(
-                            radius = 4f.dp,
-                            color = Color.Black.copy(alpha = 0.05f)
+                            radius = 5f.dp,
+                            color = Color.Black.copy(alpha = if (palette.isDark) 0.28f else 0.14f)
                         )
                     },
                     innerShadow = {
@@ -228,7 +229,7 @@ fun LiquidSlider(
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     }
                 )
-                .size(40f.dp, 24f.dp)
+                .size(38f.dp, 22f.dp)
         )
     }
 }
