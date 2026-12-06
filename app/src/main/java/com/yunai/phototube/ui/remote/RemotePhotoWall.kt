@@ -38,10 +38,7 @@ internal fun RemotePhotoWall(vm:PhotoWallViewModel,topInset:Dp,modifier:Modifier
     val colors=AppTheme.colors
     val bounds=remember {mutableMapOf<String,androidx.compose.ui.geometry.Rect>()}
     if(vm.stage!=ConnectionStage.READY) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal=24.dp).padding(top=topInset+56.dp,bottom=150.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text("图库",fontSize=30.sp,fontWeight=FontWeight.SemiBold,color=colors.text)
-            ConnectionForm(vm)
-        }
+        ConnectionScreen(vm, modifier)
         return
     }
     if(searchMessage!=null) {
@@ -124,49 +121,6 @@ internal fun RemotePhotoWall(vm:PhotoWallViewModel,topInset:Dp,modifier:Modifier
             if(items.loadState.append is LoadState.Error) item {Failure((items.loadState.append as LoadState.Error).error,items::retry)}
         }
     }
-}
-@Composable
-private fun ConnectionForm(vm:PhotoWallViewModel) {
-    val colors=AppTheme.colors
-    var address by rememberSaveable(vm.address) {mutableStateOf(vm.address)}
-    var username by rememberSaveable(vm.address) {mutableStateOf("admin")}
-    var password by remember(vm.address, vm.stage) {mutableStateOf("")}
-    Text("连接图库",fontSize=22.sp,fontWeight=FontWeight.SemiBold,color=colors.text)
-    when(vm.stage) {
-        ConnectionStage.ADDRESS, ConnectionStage.CONNECTING -> {
-            com.yunai.phototube.ui.GlassTextField(address,{address=it},"服务器地址",enabled=!vm.busy,
-                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType=androidx.compose.ui.text.input.KeyboardType.Uri,autoCorrectEnabled=false),
-                modifier=Modifier.fillMaxWidth().testTag("server-address"))
-            Text("输入服务器完整地址，例如 https://photos.example.com",color=colors.secondary)
-            com.yunai.phototube.ui.GlassSettingsAction(if(vm.busy) "正在连接…" else "连接服务器",
-                {vm.connect(address.trim())},enabled=!vm.busy && address.isNotBlank(),
-                modifier=Modifier.testTag("server-connect"))
-        }
-        ConnectionStage.LOGIN -> {
-            Text(vm.address,color=colors.secondary)
-            com.yunai.phototube.ui.GlassTextField(username,{username=it},"账号",enabled=!vm.busy,
-                modifier=Modifier.fillMaxWidth().testTag("local-login-username"))
-            com.yunai.phototube.ui.GlassTextField(password,{password=it},"密码",enabled=!vm.busy,
-                visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
-                    keyboardType=androidx.compose.ui.text.input.KeyboardType.Password,autoCorrectEnabled=false),
-                modifier=Modifier.fillMaxWidth().testTag("local-login-password"))
-            com.yunai.phototube.ui.GlassSettingsAction(if(vm.busy) "正在登录…" else "登录",{
-                vm.login(username.trim(),password);password=""
-            },enabled=!vm.busy && username.isNotBlank() && password.isNotEmpty(),
-                modifier=Modifier.testTag("local-login-submit"))
-            com.yunai.phototube.ui.GlassSettingsAction("更换服务器",vm::configure,enabled=!vm.busy)
-        }
-        ConnectionStage.INITIALIZE -> {
-            Text(vm.address,color=colors.secondary)
-            Text("请先在服务端初始化账号，再重新连接。",color=colors.secondary)
-            com.yunai.phototube.ui.GlassSettingsAction("重新连接",{vm.connect(vm.address)},enabled=!vm.busy)
-            com.yunai.phototube.ui.GlassSettingsAction("更换服务器",vm::configure,enabled=!vm.busy)
-        }
-        else -> Unit
-    }
-    vm.error?.let {Failure(it,null)}
 }
 @Composable
 private fun Loading(label:String) {Row(Modifier.fillMaxWidth().padding(24.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp);Text(label,modifier=Modifier.padding(start=12.dp),color=AppTheme.colors.secondary)}}

@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -33,10 +34,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.*
+import com.kyant.backdrop.isRenderEffectSupported
 import com.yunai.phototube.data.*
+import com.yunai.phototube.glass.GlassMaterial
+import com.yunai.phototube.glass.GlassSprings
 import com.yunai.phototube.glass.LocalGlassAppearance
-import com.yunai.phototube.glass.glassHighlight
+import com.yunai.phototube.glass.LocalGlassTilt
+import com.yunai.phototube.glass.LocalReduceMotion
+import com.yunai.phototube.glass.crystalGlassEffects
+import com.yunai.phototube.glass.crystalHighlight
+import com.yunai.phototube.glass.drawCrystalGlassSurface
 import com.yunai.phototube.ui.icons.FilterList
 import com.yunai.phototube.ui.media.MediaIcon
 import com.yunai.phototube.ui.media.MediaSymbol
@@ -116,16 +123,40 @@ internal fun FilterMenu(backdrop: Backdrop, insets: CornerInsets, opacity: Float
             (maxHeight-insets.top-maxOf(insets.bottom,keyboardOverlap)).coerceAtLeast(96.dp)), spring(1f,550f), label="filter-menu-height")
         val p = expansion.value.coerceIn(0f,1f)
         val contentAlpha = ((p-.35f)/.65f).coerceIn(0f,1f)
+        val tilt = LocalGlassTilt.current
+        val reduce = LocalReduceMotion.current
+        val menuShape = RoundedCornerShape(22.dp)
+        val surfaceColor = if (dark) Color(0xFF14151A).copy(alpha = maxOf(0.70f, opacity + 0.36f)) else Color(0xFFFAFAFC).copy(alpha = maxOf(0.86f, opacity + 0.50f))
+        val surfaceMod = if (!reduce && isRenderEffectSupported()) {
+            Modifier.drawBackdrop(
+                backdrop, shape = { menuShape },
+                effects = {
+                    crystalGlassEffects(
+                        GlassMaterial.Regular, appearanceBlur = maxOf(18f, glass.blur),
+                        refractionHeightDp = 14f, refractionAmountDp = 26f,
+                        dispersionStrength = glass.effectiveDispersion * 0.62f, lightAngleDeg = tilt.angle,
+                    )
+                },
+                highlight = { crystalHighlight(dark, tilt.angle, intensity = if (dark) 0.66f else 0.86f, small = true) },
+                shadow = null,
+                layerBlock = {
+                    shape = menuShape
+                    shadowElevation = (20f * p).dp.toPx()
+                    val st = Color.Black.copy(alpha = (if (dark) 0.56f else 0.18f) * p)
+                    ambientShadowColor = st; spotShadowColor = st
+                },
+                onDrawSurface = { drawCrystalGlassSurface(surfaceColor, dark = dark) },
+            )
+        } else {
+            Modifier.clip(menuShape).background(if (dark) Color(0xFF161820).copy(alpha = 0.96f) else Color.White)
+                .border(0.6.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f), menuShape)
+        }
         Box(Modifier.align(Alignment.TopEnd).absolutePadding(right=insets.right,top=insets.top)
-            .width(48.dp+(menuWidth-48.dp)*p).height(48.dp+(menuHeight-48.dp)*p)
-            .drawBackdrop(backdrop, shape={RoundedCornerShape(24.dp)},
-                effects={vibrancy();blur((glass.blur+4f).dp.toPx());lens(glass.refractionHeight.dp.toPx(),glass.refractionAmount.dp.toPx(),chromaticAberration=glass.dispersion)},
-                highlight={glassHighlight(dark)},
-                // Match the active tab's blur while retaining the shared surface opacity.
-                onDrawSurface={drawRect(colors.glass.copy(alpha=opacity))})
-            .clip(RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures { } }
+            .width(42.dp+(menuWidth-42.dp)*p).height(42.dp+(menuHeight-42.dp)*p)
+            .then(surfaceMod)
+            .clip(menuShape).pointerInput(Unit) { detectTapGestures { } }
             .testTag("filter-menu").semantics { paneTitle=page.title }) {
-            Icon(Icons.Rounded.FilterList,null,Modifier.align(Alignment.TopEnd).padding(13.dp).size(22.dp)
+            Icon(Icons.Rounded.FilterList,null,Modifier.align(Alignment.TopEnd).padding(11.dp).size(20.dp)
                 .graphicsLayer { alpha=1f-contentAlpha },tint=colors.text)
             Column(Modifier.requiredWidth(menuWidth).fillMaxHeight().align(Alignment.TopEnd).graphicsLayer {alpha=contentAlpha}) {
                 if(page!=FilterPage.ROOT) {
@@ -191,14 +222,17 @@ internal fun FilterNavigationRow(title:String,value:String="",enabled:Boolean=tr
 @Composable
 internal fun MenuChoice(title:String,checked:Boolean,enabled:Boolean=true,radio:Boolean=false,icon:MediaSymbol?=null,onClick:()->Unit) {
     val colors=AppTheme.colors
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp*LocalDensity.current.fontScale.coerceAtLeast(1f))
+    val dark=LocalDarkTheme.current
+    Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=1.dp).clip(RoundedCornerShape(13.dp))
+        .background(if(checked) (if(dark) Color.White.copy(alpha=0.09f) else Color.Black.copy(alpha=0.05f)) else Color.Transparent)
+        .heightIn(min=44.dp*LocalDensity.current.fontScale.coerceAtLeast(1f))
         .then(if(radio) Modifier.selectable(checked,enabled=enabled,role=Role.RadioButton,onClick=onClick) else Modifier.toggleable(checked,enabled,Role.Checkbox){onClick()})
-        .padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        .padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.width(20.dp),contentAlignment=Alignment.CenterStart) {
-            if(checked) Icon(Icons.Outlined.Check,null,Modifier.size(17.dp),tint=colors.text)
+            if(checked) Icon(Icons.Outlined.Check,null,Modifier.size(16.dp),tint=colors.accent)
         }
-        if(icon!=null) {MediaIcon(icon,colors.text);Spacer(Modifier.width(12.dp))}
-        Text(title,Modifier.weight(1f),color=colors.text.copy(alpha=if(enabled) 1f else .45f),fontSize=16.sp)
+        if(icon!=null) {MediaIcon(icon,if(checked) colors.accent else colors.text.copy(alpha=0.82f));Spacer(Modifier.width(11.dp))}
+        Text(title,Modifier.weight(1f),color=colors.text.copy(alpha=if(enabled) 1f else .42f),fontSize=15.sp,fontWeight=if(checked) FontWeight.SemiBold else FontWeight.Normal)
     }
 }
 
@@ -216,8 +250,7 @@ internal fun FilterSeparator() { Box(Modifier.padding(horizontal=18.dp).fillMaxW
 
 @Composable
 internal fun MenuChevron(tint:androidx.compose.ui.graphics.Color,back:Boolean=false) {
-    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight,null,
-        Modifier.size(18.dp).graphicsLayer {rotationZ=if(back) 180f else 0f},tint=tint)
+    SettingsChevron(Modifier.graphicsLayer {rotationZ=if(back) 180f else 0f}, color=tint)
 }
 
 @Composable
