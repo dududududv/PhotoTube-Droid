@@ -20,7 +20,11 @@ import androidx.compose.ui.unit.dp
 import coil3.request.*
 import coil3.toBitmap
 import com.yunai.phototube.data.*
-import com.yunai.phototube.ui.GlassSettingsAction
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.ui.GlassToggleChip
 import com.yunai.phototube.ui.media.RemoteMedia
 import com.yunai.phototube.ui.theme.AppTheme
@@ -104,21 +108,20 @@ internal fun PhotoEditorScreen(source:RemoteMedia,onSaved:()->Unit,onClose:()->U
             if(bitmap!=null) CropEditorCanvas(bitmap,draft,!loading && !saving && !croppedPreview,{draft=it},croppedPreview,canvasModifier.testTag("crop-canvas"))
             else Spacer(canvasModifier)
         }, controls={
-        Text("拖动边角裁切，拖动选区调整位置。保存为新版本，原图保留。",color=AppTheme.colors.secondary)
-        if(loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!saving) error?.let {Text(it,color=AppTheme.colors.text)}
-        if((image==null && !loading) || conflict) GlassSettingsAction(if(conflict) "重新载入当前版本（重置草稿）" else "重试加载原图", {attempt++}, enabled=!saving)
+        if(loading || saving) GlassInlineProgress()
+        if (!saving) error?.let {GlassErrorBanner(it)}
+        if((image==null && !loading) || conflict) GlassSecondaryButton(if(conflict) "重新载入当前版本" else "重试加载原图", {attempt++}, Modifier.fillMaxWidth(), enabled=!saving, height=40.dp)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.width(116.dp)) { GlassSettingsAction("旋转 90°", {draft=draft.copy(rotation=(draft.rotation+90)%360)}, enabled=bitmap!=null && !loading && !saving) }
+            GlassSecondaryButton("旋转 90°", {draft=draft.copy(rotation=(draft.rotation+90)%360)}, enabled=bitmap!=null && !loading && !saving, height=36.dp)
             GlassToggleChip("水平镜像", draft.flipHorizontal, {draft=draft.copy(flipHorizontal=it)}, enabled=bitmap!=null && !loading && !saving)
             GlassToggleChip("垂直镜像", draft.flipVertical, {draft=draft.copy(flipVertical=it)}, enabled=bitmap!=null && !loading && !saving)
         }
         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.width(112.dp)) { GlassSettingsAction("完整画幅", {draft=draft.copy(x=0,y=0,width=CROP_UNIT,height=CROP_UNIT)}, enabled=bitmap!=null && !loading && !saving) }
-            Box(Modifier.width(112.dp)) { GlassSettingsAction(if(croppedPreview) "调整裁切" else "预览效果", {croppedPreview=!croppedPreview}, enabled=bitmap!=null && !loading && !saving) }
-            Box(Modifier.width(112.dp)) { GlassSettingsAction("还原修改", {draft=original}, enabled=bitmap!=null && !loading && !saving) }
+            GlassSecondaryButton("完整画幅", {draft=draft.copy(x=0,y=0,width=CROP_UNIT,height=CROP_UNIT)}, enabled=bitmap!=null && !loading && !saving, height=36.dp)
+            GlassSecondaryButton(if(croppedPreview) "调整裁切" else "预览效果", {croppedPreview=!croppedPreview}, enabled=bitmap!=null && !loading && !saving, height=36.dp)
+            GlassSecondaryButton("还原修改", {draft=original}, enabled=bitmap!=null && !loading && !saving, height=36.dp)
         }
-        GlassSettingsAction("保存新版本", {val transform=draft;val sourceHash=hash ?: return@GlassSettingsAction;saving=true;conflict=true;error="保存结果尚未确认，请核对版本历史，避免重复创建。";scope.launch {
+        GlassPrimaryButton("保存新版本", {val transform=draft;val sourceHash=hash ?: return@GlassPrimaryButton;saving=true;conflict=true;error="保存结果未确认，请核对版本历史";scope.launch {
             try {
                 val version=repository.create(source.asset.id,expected,sourceHash,transform)
                 withContext(Dispatchers.Main.immediate) {
@@ -127,9 +130,9 @@ internal fun PhotoEditorScreen(source:RemoteMedia,onSaved:()->Unit,onClose:()->U
                     source.server.imageLoader.memoryCache?.clear();onSaved()
                 }
             } catch(cancel:CancellationException) {throw cancel}
-            catch(problem:Exception) {withContext(Dispatchers.Main.immediate) {error="保存未确认：${problem.message}。请核对版本历史，避免重复创建。";conflict=true}}
+            catch(problem:Exception) {withContext(Dispatchers.Main.immediate) {error="保存未确认：${problem.message}，请核对版本历史";conflict=true}}
             finally {withContext(Dispatchers.Main.immediate) {saving=false}}
-        }},enabled=bitmap!=null && !loading && !saving && !conflict && draft!=original,modifier=Modifier.fillMaxWidth())
+        }},Modifier.fillMaxWidth(),enabled=bitmap!=null && !loading && !saving && !conflict && draft!=original)
         })
     }
 

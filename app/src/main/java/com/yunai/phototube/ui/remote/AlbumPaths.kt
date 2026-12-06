@@ -9,7 +9,14 @@ import com.yunai.phototube.ui.state.rememberConfigurationState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yunai.phototube.data.*
-import com.yunai.phototube.ui.GlassSettingsAction
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.GlassStatusBadge
+import com.yunai.phototube.ui.SettingsGroupCard
 import com.yunai.phototube.ui.SettingsNavigationRow
 import com.yunai.phototube.ui.GlassConfirmation
 import com.yunai.phototube.ui.theme.AppTheme
@@ -44,9 +51,9 @@ internal fun AlbumPaths(repository:AlbumRepository,album:RemoteAlbum,onChanged:(
         scope.launch {try {val result=repository.previewPath(album.id,request);pending=request;preview=result} catch(cancel:CancellationException){throw cancel} catch(problem:Exception){error=problem.message;if(problem is ServerError && problem.code.contains("CONFLICT")) reload++} finally {busy=false}}
     }
     fun request(action:String,path:JSONObject?=null)=JSONObject().put("action",action).put("expectedGeneration",generation).apply {path?.let {put("pathId",it.getString("id"))}}
-    ManagementPage("相册文件夹",onClose,dismissEnabled=!busy,closeRequested=closing,onCloseAttempt={closing=true;true},overlay={scene ->
+    ManagementPage("相册文件夹",onClose,dismissEnabled=!busy,compactHeader=true,closeRequested=closing,onCloseAttempt={closing=true;true},overlay={scene ->
         preview?.let {impact -> GlassConfirmation(scene,title="确认目录变更",
-            message="将移除 ${impact.getLong("membersToRemove")} 项相册成员，${impact.getLong("membersRetainedByOtherPaths")} 项由其他目录保留。不会删除原文件。"+(if(impact.getBoolean("requiresSync")) "保存后需要手动扫描。" else ""),
+            message="移除 ${impact.getLong("membersToRemove")} 项成员，${impact.getLong("membersRetainedByOtherPaths")} 项保留，不删原文件。"+(if(impact.getBoolean("requiresSync")) "保存后需手动扫描。" else ""),
             confirmLabel="确认变更",busy=busy,confirmEnabled=pending!=null,
             onDismiss={preview=null;pending=null},onConfirm={
                 pending?.let {exact ->
@@ -61,23 +68,24 @@ internal fun AlbumPaths(repository:AlbumRepository,album:RemoteAlbum,onChanged:(
             })
         }
     }) {
-        Text("修改前会预览成员影响。保存目录后不会自动扫描。",color=AppTheme.colors.secondary)
         paths.forEach {path ->
+            val enabled = path.getBoolean("enabled")
             ManagementGroup(path.getString("relativePath")) {
-                Text(if(path.getBoolean("enabled")) "已启用" else "已停用",color=AppTheme.colors.secondary)
+                GlassStatusBadge(if(enabled) "已启用" else "已停用", if(enabled) AppTheme.colors.accentSoft else AppTheme.colors.tertiary)
                 SettingsNavigationRow("更换",{replacing=path;selecting=true},enabled=!busy && !closing)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.weight(1f)) {GlassSettingsAction(if(path.getBoolean("enabled")) "停用" else "启用",{
-                        propose(request("UPDATE",path).put("path",JSONObject().put("libraryId",path.getString("libraryId")).put("relativePath",path.getString("relativePath")).put("enabled",!path.getBoolean("enabled"))))
-                    },enabled=!busy && !closing)}
-                    Box(Modifier.weight(1f)) {GlassSettingsAction("移除",{propose(request("REMOVE",path))},enabled=!busy && !closing)}
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    GlassSecondaryButton(if(enabled) "停用" else "启用",{
+                        propose(request("UPDATE",path).put("path",JSONObject().put("libraryId",path.getString("libraryId")).put("relativePath",path.getString("relativePath")).put("enabled",!enabled)))
+                    },Modifier.weight(1f),enabled=!busy && !closing,height=38.dp)
+                    GlassSecondaryButton("移除",{propose(request("REMOVE",path))},Modifier.weight(1f),enabled=!busy && !closing,height=38.dp,destructive=true)
                 }
             }
         }
-        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let {Text(it);GlassSettingsAction("重新读取配置",{pending=null;preview=null;reload++},enabled=!busy && !closing)}
-        SettingsNavigationRow("添加目录",{replacing=null;selecting=true},enabled=!busy && !closing && generation>0)
-        GlassSettingsAction("完成",{closing=true},enabled=!busy && !closing)
+        if(busy) GlassInlineProgress()
+        error?.let {GlassErrorBanner(it, retryLabel="重新读取", onRetry=if(!busy && !closing) ({pending=null;preview=null;reload++}) else null)}
+        SettingsGroupCard { SettingsNavigationRow("添加目录",{replacing=null;selecting=true},enabled=!busy && !closing && generation>0) }
+        GlassPrimaryButton("完成",{closing=true},Modifier.fillMaxWidth(),enabled=!busy && !closing)
+        Text("保存目录后不会自动扫描",color=AppTheme.colors.tertiary,fontSize=12.sp)
     }
     if(selecting) AlbumFolderPicker(repository,onClose={selecting=false}) {library,path ->
         selecting=false
@@ -111,16 +119,19 @@ internal fun AlbumFolderPicker(repository:AlbumRepository,onClose:()->Unit,onSel
         val library=selectedLibrary
         val chosen=selectedPath
         if(library!=null && chosen!=null) onSelect(library,chosen) else onClose()
-    },closeRequested=closing,onCloseAttempt={closing=true;true}) {
-        Text(path.ifEmpty {"媒体根目录"},color=AppTheme.colors.secondary)
-        if(path.isNotEmpty()) GlassSettingsAction("上一级",{path=path.substringBeforeLast('/',"")},enabled=!closing)
-        data?.getJSONArray("items")?.let {items ->for(i in 0 until items.length()) {
-            val item=items.getJSONObject(i)
-            SettingsNavigationRow(item.getString("name"),{path=item.getString("path")},enabled=!closing)
+    },compactHeader=true,closeRequested=closing,onCloseAttempt={closing=true;true}) {
+        Text(path.ifEmpty {"媒体根目录"},color=AppTheme.colors.tertiary,fontSize=13.sp)
+        if(path.isNotEmpty()) GlassSecondaryButton("上一级",{path=path.substringBeforeLast('/',"")},enabled=!closing,height=36.dp)
+        data?.getJSONArray("items")?.takeIf { it.length() > 0 }?.let {items -> SettingsGroupCard {
+            for(i in 0 until items.length()) {
+                if (i > 0) GlassHairlineDivider()
+                val item=items.getJSONObject(i)
+                SettingsNavigationRow(item.getString("name"),{path=item.getString("path")},enabled=!closing)
+            }
         }}
-        if(data==null && error==null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let {Text(it);GlassSettingsAction("重试",{retry++},enabled=!closing)}
-        GlassSettingsAction("选择此目录",{if(!closing) data?.let {selectedLibrary=it.getString("libraryId");selectedPath=path;closing=true}},enabled=!closing && data!=null && path.isNotEmpty())
-        GlassSettingsAction("取消",{closing=true},enabled=!closing)
+        if(data==null && error==null) GlassInlineProgress()
+        error?.let {GlassErrorBanner(it, onRetry=if(!closing) ({retry++}) else null)}
+        GlassPrimaryButton("选择此目录",{if(!closing) data?.let {selectedLibrary=it.getString("libraryId");selectedPath=path;closing=true}},Modifier.fillMaxWidth(),enabled=!closing && data!=null && path.isNotEmpty())
+        GlassSecondaryButton("取消",{closing=true},Modifier.fillMaxWidth(),enabled=!closing)
     }
 }

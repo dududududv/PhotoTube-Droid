@@ -11,8 +11,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yunai.phototube.data.*
-import com.yunai.phototube.ui.GlassSettingsAction
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.GlassStatusBadge
 import com.yunai.phototube.ui.GlassTextField
+import com.yunai.phototube.ui.SettingsKeyValueRow
+import com.yunai.phototube.ui.theme.LocalDarkTheme
 import com.yunai.phototube.ui.theme.AppTheme
 import com.yunai.phototube.ui.state.rememberConfigurationState
 import kotlinx.coroutines.CancellationException
@@ -37,22 +50,22 @@ internal fun ProcessingSettingsScreen(repository: SystemRepository, onClose: () 
         } catch(c:CancellationException) {throw c} catch(e:Exception) {message=e.message} finally {busy=false}
     }
     val values=metadata.toIntOrNull() to background.toIntOrNull()
-    ManagementPage("后台处理并发",onClose,dismissEnabled=!busy,compactHeader=true) {
-        Text("调整整个服务的处理速度，所有设备共享。AI 并发在供应商配置中单独设置。",color=AppTheme.colors.secondary)
-        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(original!=null) ManagementGroup("工作线程") {
+    ManagementPage("后台处理并发",onClose,dismissEnabled=!busy,compactHeader=true,trailingActions={scene ->
+        ManagementIconButton(Icons.Rounded.Refresh,"重新读取",scene,{revision++},enabled=!busy)
+    }) {
+        if(busy) GlassInlineProgress()
+        if(original!=null) ManagementGroup("工作线程（保存范围 1–8）") {
             GlassTextField(metadata,{metadata=it},"媒体信息处理",enabled=!busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
             GlassTextField(background,{background=it},"后台处理",enabled=!busy,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
-            Text("保存范围为 1–8。当前部署值若更高，会如实显示；保存前需主动选择新值。",color=AppTheme.colors.secondary)
-            GlassSettingsAction("保存",{busy=true;message=null;scope.launch {
+            Text("高于 8 的旧部署值会原样显示，保存需选 1–8",color=AppTheme.colors.tertiary,fontSize=12.sp)
+            GlassPrimaryButton("保存",{busy=true;message=null;scope.launch {
                 try {val value=repository.saveProcessing(values.first!!,values.second!!)
                     original=value.getInt("metadataWorkers") to value.getInt("backgroundWorkers")
-                    metadata=original!!.first.toString();background=original!!.second.toString();message="已保存，不会自动启动或重试任务。"
+                    metadata=original!!.first.toString();background=original!!.second.toString();message="已保存，不会自动重试任务"
                 } catch(c:CancellationException) {throw c} catch(e:Exception) {message=e.message} finally {busy=false}
-            }},enabled=!busy && values.first in 1..8 && values.second in 1..8 && values!=original)
+            }},Modifier.fillMaxWidth(),enabled=!busy && values.first in 1..8 && values.second in 1..8 && values!=original)
         }
-        message?.let {Text(it,color=AppTheme.colors.text)}
-        GlassSettingsAction("重新读取",{revision++},enabled=!busy)
+        message?.let {Text(it,color=AppTheme.colors.secondary,fontSize=13.5.sp)}
     }
 }
 
@@ -62,24 +75,32 @@ internal fun AccelerationScreen(repository:SystemRepository,onClose:()->Unit) {
     var busy by remember {mutableStateOf(false)}
     var error by remember {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
+    val okGreen = if (LocalDarkTheme.current) Color(0xFF30D158) else Color(0xFF1F9D55)
     ManagementPage("视频硬件加速",onClose,compactHeader=true) {
-        Text("检测服务器的视频解码能力。检测可能需要约 20 秒，短时间重复检测会复用服务端结果。",color=AppTheme.colors.secondary)
-        GlassSettingsAction(if(busy) "正在检测…" else "检测服务器",{busy=true;result=null;error=null;scope.launch {
+        Text("检测约需 20 秒，短时间复用服务端结果",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
+        GlassPrimaryButton(if(busy) "正在检测…" else "检测服务器",{busy=true;result=null;error=null;scope.launch {
             try {result=repository.checkAcceleration()} catch(c:CancellationException) {throw c} catch(e:Exception) {error=e.message} finally {busy=false}
-        }},enabled=!busy)
-        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        error?.let {Text(it,color=AppTheme.colors.text)}
-        result?.let {value -> ManagementGroup(when(value.getString("state")) {
-            "AVAILABLE"->"测试通过";"DISABLED"->"部署已关闭";"DEVICE_MISSING"->"未找到设备";"PERMISSION_DENIED"->"设备权限不足"
-            "DRIVER_UNAVAILABLE"->"驱动不可用";else->"解码测试失败"
-        }) {
-            Text(value.getString("message"),color=AppTheme.colors.text)
-            Text("检测于 ${taskTimestamp(value.getString("checkedAt"))}",color=AppTheme.colors.secondary)
-            Text("模式：${if(value.getString("mode")=="AUTO") "自动" else "关闭"} · ${value.getString("device")}",color=AppTheme.colors.secondary)
-            value.nullString("driver")?.let {Text("驱动：$it",color=AppTheme.colors.secondary)}
-            value.nullString("testCodec")?.let {Text("测试编码：$it",color=AppTheme.colors.secondary)}
-            if(value.getString("state")=="AVAILABLE") Text("通过仅代表这次样本可解码，不代表全部视频都能加速或当前正在使用 GPU。",color=AppTheme.colors.secondary)
-        } }
+        }},Modifier.fillMaxWidth(),enabled=!busy)
+        if(busy) GlassInlineProgress()
+        error?.let {GlassErrorBanner(it)}
+        result?.let {value ->
+            val st = value.getString("state")
+            val label = when(st) {
+                "AVAILABLE"->"测试通过";"DISABLED"->"部署已关闭";"DEVICE_MISSING"->"未找到设备";"PERMISSION_DENIED"->"设备权限不足"
+                "DRIVER_UNAVAILABLE"->"驱动不可用";else->"解码测试失败"
+            }
+            ManagementGroup("检测结果") {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                    GlassStatusBadge(label, if(st=="AVAILABLE") okGreen else AppTheme.colors.warning, showDot=true)
+                    Text(taskTimestamp(value.getString("checkedAt")),color=AppTheme.colors.tertiary,fontSize=12.sp,style=TextStyle(fontFeatureSettings="tnum"))
+                }
+                Text(value.getString("message"),color=AppTheme.colors.text,fontSize=14.sp)
+                SettingsKeyValueRow("模式", "${if(value.getString("mode")=="AUTO") "自动" else "关闭"} · ${value.getString("device")}")
+                value.nullString("driver")?.let {SettingsKeyValueRow("驱动", it)}
+                value.nullString("testCodec")?.let {SettingsKeyValueRow("测试编码", it)}
+                if(st=="AVAILABLE") Text("仅代表本次样本可解码",color=AppTheme.colors.tertiary,fontSize=12.sp)
+            }
+        }
     }
 }
 
@@ -101,28 +122,31 @@ internal fun BackupReportsScreen(repository:SystemRepository,onClose:()->Unit) {
         } catch(c:CancellationException) {throw c} catch(e:Exception) {error=e.message;invalidCursor=e is ServerError && e.code=="INVALID_CURSOR"} finally {busy=false}
     }}
     LaunchedEffect(Unit) {load(true)}
-    ManagementPage("备份报告",onClose,scrollable=false,compactHeader=true,overlay={scene -> ManagementRefreshAction(scene,!busy,compact=true) {load(true)}}) {
+    ManagementPage("备份报告",onClose,scrollable=false,compactHeader=true,trailingActions={scene ->
+        ManagementIconButton(Icons.Rounded.Refresh,"刷新",scene,{load(true)},enabled=!busy)
+    }) {
         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text("这里只展示已登记的历史，不代表全部备份或当前可恢复性。",color=AppTheme.colors.secondary)}
-            report?.let {value -> item {
-                if(value.getString("availability")=="NOT_INITIALIZED") Text("备份报告尚未初始化，无法据此判断是否存在备份。",color=AppTheme.colors.text)
-                value.nullString("checkedAt")?.let {Text("报告更新于 ${taskTimestamp(it)}",color=AppTheme.colors.secondary)}
-                if(value.getBoolean("incomplete")) Text(if(value.getString("incompleteReason")=="CAPACITY_LIMIT") "登记容量已满，记录可能不全。" else "发现登记遗漏，记录可能不全。",color=AppTheme.colors.text)
+            report?.let {value -> item("meta") {
+                Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    value.nullString("checkedAt")?.let {Text("更新于 ${taskTimestamp(it)} · 仅已登记历史",color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"))}
+                    if(value.getString("availability")=="NOT_INITIALIZED") GlassErrorBanner("备份报告尚未初始化")
+                    if(value.getBoolean("incomplete")) GlassErrorBanner(if(value.getString("incompleteReason")=="CAPACITY_LIMIT") "登记容量已满，记录可能不全" else "发现登记遗漏，记录可能不全")
+                }
             } }
             items(records,key={it.getString("id")}) {record -> ManagementGroup(record.getString("operationId")) {
-                Text(when(record.getString("result")) {"SUCCEEDED"->"执行成功";"FAILED"->"执行失败";"INTERRUPTED"->"执行中断";else->"执行结果未知"},color=AppTheme.colors.text)
-                Text(when(record.getString("artifactStatus")) {"PRESENT"->"观察到完整标记";"INCOMPLETE"->"标记不完整";"MISSING"->"未观察到产物";else->"产物状态未知"},color=AppTheme.colors.secondary)
-                record.nullString("startedAt")?.let {Text("开始：${taskTimestamp(it)}",color=AppTheme.colors.secondary)}
-                record.nullString("finishedAt")?.let {Text("结束：${taskTimestamp(it)}",color=AppTheme.colors.secondary)}
-                record.nullString("artifactCheckedAt")?.let {Text("标记检查：${taskTimestamp(it)}",color=AppTheme.colors.secondary)}
-                Text(when(record.getString("verification")) {"CREATION_VERIFIED"->"创建时已校验；未重新验证当前完整性。";"LEGACY_MARKER"->"旧备份标记，未验证当前完整性。";else->"没有校验记录。"},color=AppTheme.colors.secondary)
+                val res = record.getString("result")
+                TaskStateBadge(res)
+                SettingsKeyValueRow("产物标记", when(record.getString("artifactStatus")) {"PRESENT"->"完整";"INCOMPLETE"->"不完整";"MISSING"->"缺失";else->"未知"})
+                record.nullString("startedAt")?.let {SettingsKeyValueRow("开始", taskTimestamp(it))}
+                record.nullString("finishedAt")?.let {SettingsKeyValueRow("结束", taskTimestamp(it))}
+                record.nullString("artifactCheckedAt")?.let {SettingsKeyValueRow("标记检查", taskTimestamp(it))}
+                Text(when(record.getString("verification")) {"CREATION_VERIFIED"->"创建时已校验，未复验当前完整性";"LEGACY_MARKER"->"旧备份标记，未验证完整性";else->"无校验记录"},color=AppTheme.colors.tertiary,fontSize=12.sp)
             } }
-            item {
-                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let {Text(it,color=AppTheme.colors.text)}
-                if(invalidCursor) GlassSettingsAction("刷新报告",{load(true)},enabled=!busy)
-                else if(cursor!=null) GlassSettingsAction("加载更多",{load(false)},enabled=!busy)
-                if(!busy && report!=null && records.isEmpty()) Text("没有已登记记录",color=AppTheme.colors.secondary)
+            item("footer") {
+                if(busy) GlassInlineProgress()
+                error?.let {GlassErrorBanner(it, retryLabel=if(invalidCursor) "刷新报告" else "重试", onRetry=if(!busy) ({load(invalidCursor)}) else null)}
+                if(!invalidCursor && cursor!=null) GlassSecondaryButton("加载更多",{load(false)},Modifier.fillMaxWidth(),enabled=!busy)
+                if(!busy && report!=null && records.isEmpty()) GlassEmptyState("没有已登记记录")
             }
         }
     }
@@ -137,18 +161,16 @@ internal fun RetryFailedScreen(repository:AlbumRepository,album:RemoteAlbum,onCl
     var error by remember {mutableStateOf<String?>(null)}
     val scope=rememberCoroutineScope()
     ManagementPage("重试失败文件",onClose,dismissEnabled=!busy,compactHeader=true) {
-        Text(album.name,color=AppTheme.colors.secondary)
-        Text("重试媒体信息与缩略图的失败任务。不会扫描新文件，也不会重跑 AI。",color=AppTheme.colors.secondary)
+        Text("${album.name} · 仅重试元数据与缩略图任务",color=AppTheme.colors.tertiary,fontSize=13.sp)
         result?.let {value -> ManagementGroup("已提交") {
             val total=value.getLong("metadataTasks")+value.getLong("thumbnailTasks")
-            Text(if(total==0L) "当前没有需要重试的失败任务。" else "媒体信息 ${value.getLong("metadataTasks")} 个任务 · 缩略图 ${value.getLong("thumbnailTasks")} 个任务",color=AppTheme.colors.text)
-            if(total>0) Text("可在任务中心查看进度；同一文件可能包含多个任务。",color=AppTheme.colors.secondary)
+            Text(if(total==0L) "当前无失败任务" else "元数据 ${value.getLong("metadataTasks")} · 缩略图 ${value.getLong("thumbnailTasks")}",color=AppTheme.colors.text,fontSize=14.5.sp,style=TextStyle(fontFeatureSettings="tnum"))
         } }
-        error?.let {Text(it,color=AppTheme.colors.text)}
-        if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        GlassSettingsAction(if(result!=null) "再次检查并重试" else if(error!=null) "重试本次请求" else "重试失败任务",{
+        error?.let {GlassErrorBanner(it)}
+        if(busy) GlassInlineProgress()
+        GlassPrimaryButton(if(result!=null) "再次检查并重试" else if(error!=null) "重试本次请求" else "重试失败任务",{
             if(result!=null) {requestId=UUID.randomUUID().toString();result=null}
             busy=true;error=null;scope.launch {try {result=repository.retryFailed(album.id,requestId)} catch(c:CancellationException) {throw c} catch(e:Exception) {error=e.message} finally {busy=false}}
-        },enabled=!busy)
+        },Modifier.fillMaxWidth(),enabled=!busy)
     }
 }

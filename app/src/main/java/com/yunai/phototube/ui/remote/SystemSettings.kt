@@ -1,12 +1,26 @@
 package com.yunai.phototube.ui.remote
 
+import com.yunai.phototube.ui.SettingsGroupCard
+import com.yunai.phototube.ui.SettingsKeyValueRow
 import com.yunai.phototube.ui.SettingsNavigationRow
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.GlassStatusBadge
 import com.yunai.phototube.ui.GlassSwitchRow
 import com.yunai.phototube.ui.GlassChoiceChip
 import com.yunai.phototube.ui.GlassChoiceRow
-import com.yunai.phototube.ui.GlassSettingsAction
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yunai.phototube.ui.GlassTextField
+import com.yunai.phototube.ui.theme.LocalDarkTheme
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,9 +66,12 @@ internal fun SystemSettings(server: PhotoTubeServer, onSignedOut: () -> Unit, on
         }
         loading = false
     }
-    ManagementPage("服务与 AI", onClose, dismissEnabled = !busy, overlay={scene ->
+    val okGreen = if (LocalDarkTheme.current) Color(0xFF30D158) else Color(0xFF1F9D55)
+    ManagementPage("服务与 AI", onClose, dismissEnabled = !busy, compactHeader = true, trailingActions = { scene ->
+        ManagementIconButton(Icons.Rounded.Refresh, "刷新状态", scene, { retry++ }, enabled = !busy && !loading)
+    }, overlay={scene ->
         if(logoutConfirm) com.yunai.phototube.ui.GlassConfirmation(scene,title="退出当前账号？",
-            message="本机会清除登录会话和图片内存缓存，服务器后台任务会继续。",confirmLabel="确认退出",
+            message="清除本机登录会话与缓存，服务器任务继续运行。",confirmLabel="确认退出",destructive=true,
             onDismiss={logoutConfirm=false},onConfirm={
                 logoutConfirm=false;busy=true
                 scope.launch {
@@ -65,51 +82,63 @@ internal fun SystemSettings(server: PhotoTubeServer, onSignedOut: () -> Unit, on
                 }
             })
     }) {
-        Text(server.base, color = AppTheme.colors.secondary)
-        if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        errors.forEach { Text(it, color = AppTheme.colors.text) }
-        GlassSettingsAction("刷新状态", { retry++ }, enabled = !busy && !loading)
+        Text(server.base, color = AppTheme.colors.tertiary, fontSize = 13.sp)
+        if (loading || busy) GlassInlineProgress()
+        errors.forEach { GlassErrorBanner(it) }
         ManagementGroup("当前会话") {
             session?.let { current ->
-                Text(if (current.getBoolean("authenticated")) "已登录：${current.getJSONObject("user").getString("username")}" else "未登录", color = AppTheme.colors.text)
-                Text("私密内容：${if (current.getBoolean("privateAccessUnlocked")) "已解锁" else "已锁定"}", color = AppTheme.colors.secondary)
-                Text("原文件删除：${if (current.getBoolean("originalDeleteEnabled")) "部署已启用" else "部署未启用"}", color = AppTheme.colors.secondary)
+                SettingsKeyValueRow("账号", if (current.getBoolean("authenticated")) current.getJSONObject("user").getString("username") else "未登录")
+                SettingsKeyValueRow("私密内容", if (current.getBoolean("privateAccessUnlocked")) "已解锁" else "已锁定")
+                SettingsKeyValueRow("原文件删除", if (current.getBoolean("originalDeleteEnabled")) "已启用" else "未启用")
             }
         }
         ManagementGroup("服务健康") {
             health?.let { value ->
-                Text(if (value.getString("status") == "ok") "服务正常" else "服务降级", color = AppTheme.colors.text)
-                Text("数据库：${if (value.getJSONObject("database").getBoolean("reachable")) "可用" else "不可用"}", color = AppTheme.colors.secondary)
-                if (value.getJSONObject("database").optBoolean("dirty")) Text("数据库迁移未完成，请在部署端检查。", color = AppTheme.colors.text)
-                Text("版本：${value.optString("version", "未知")}", color = AppTheme.colors.secondary)
-                Text("XMP 导出：${if (value.getJSONObject("xmpExport").getBoolean("available")) "可用" else "未配置"}", color = AppTheme.colors.secondary)
+                val ok = value.getString("status") == "ok"
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("状态", color = AppTheme.colors.secondary, fontSize = 14.sp)
+                    GlassStatusBadge(if (ok) "服务正常" else "服务降级", if (ok) okGreen else AppTheme.colors.warning, showDot = true)
+                }
+                SettingsKeyValueRow("数据库", if (value.getJSONObject("database").getBoolean("reachable")) "可用" else "不可用")
+                if (value.getJSONObject("database").optBoolean("dirty")) Text("数据库迁移未完成，请检查部署端", color = AppTheme.colors.warning, fontSize = 13.sp)
+                SettingsKeyValueRow("版本", value.optString("version", "未知"))
+                SettingsKeyValueRow("XMP 导出", if (value.getJSONObject("xmpExport").getBoolean("available")) "可用" else "未配置")
             }
         }
         ManagementGroup("即时告警") {
             status?.let { value ->
-                Text("更新于 ${taskTimestamp(value.getString("generatedAt"))}", color = AppTheme.colors.secondary)
                 val alerts = value.getJSONArray("alerts")
-                if (alerts.length() == 0) Text("当前没有告警", color = AppTheme.colors.text)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    GlassStatusBadge(if (alerts.length() == 0) "无告警" else "${alerts.length()} 条告警", if (alerts.length() == 0) okGreen else AppTheme.colors.warning, showDot = alerts.length() > 0)
+                    Text(taskTimestamp(value.getString("generatedAt")), color = AppTheme.colors.tertiary, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                }
                 for (index in 0 until alerts.length()) { val alert = alerts.getJSONObject(index)
-                    Text(alert.getString("subject"), color = AppTheme.colors.text)
-                    Text(alert.getString("message"), color = AppTheme.colors.secondary)
+                    GlassHairlineDivider(startIndent = 0.dp)
+                    Text(alert.getString("subject"), color = AppTheme.colors.text, fontSize = 14.5.sp)
+                    Text(alert.getString("message"), color = AppTheme.colors.secondary, fontSize = 13.sp)
                     val unit=alert.getString("unit")
                     fun amount(field:String)=if(unit=="BYTES") "%.1f MiB".format(alert.getLong(field)/1048576.0) else "${alert.getLong(field)} 项"
-                    Text("当前 ${amount("currentValue")} · 阈值 ${amount("thresholdValue")}", color=AppTheme.colors.secondary)
+                    Text("当前 ${amount("currentValue")} · 阈值 ${amount("thresholdValue")}", color=AppTheme.colors.tertiary, fontSize=12.5.sp, style=TextStyle(fontFeatureSettings="tnum"))
                 }
             }
         }
         val canNavigate = !busy && session?.optBoolean("authenticated") == true
-        ManagementGroup("管理") {
+        SettingsGroupCard(title = "管理") {
             SettingsNavigationRow("修改密码", { passwordOpen = true }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("后台处理并发", { servicePage = "processing" }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("视频硬件加速", { servicePage = "acceleration" }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("备份报告", { servicePage = "backups" }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("系统诊断", { diagnosticsOpen = true }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("AI 供应商配置", { aiOpen = true }, enabled = canNavigate)
+            GlassHairlineDivider()
             SettingsNavigationRow("XMP 导出与历史", { exportsOpen = true }, enabled = canNavigate)
         }
-        GlassSettingsAction("退出登录", { logoutConfirm = true }, enabled = canNavigate)
+        GlassSecondaryButton("退出登录", { logoutConfirm = true }, Modifier.fillMaxWidth(), enabled = canNavigate, destructive = true)
     }
     when(servicePage) {
         "processing" -> ProcessingSettingsScreen(repository) { servicePage = null }
@@ -162,26 +191,25 @@ internal fun AiProviderSettings(repository: SystemRepository, onClose: () -> Uni
         catch (problem: Exception) { withContext(Dispatchers.Main.immediate) { error = problem.message } }
         finally { withContext(Dispatchers.Main.immediate) { loading = false } }
     }
-    ManagementPage("AI 供应商", onClose, dismissEnabled = !busy) {
-        Text("照片与视频共用配置。已配置不代表已验证供应商连接，实际打标请在相册中发起。", color = AppTheme.colors.secondary)
-        if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    ManagementPage("AI 供应商", onClose, dismissEnabled = !busy, compactHeader = true) {
+        if (loading || busy) GlassInlineProgress()
         if (original != null) {
-            Text(if (original!!.getBoolean("configured")) "已配置" else "配置未齐全", color = AppTheme.colors.text)
+            val configured = original!!.getBoolean("configured")
+            GlassStatusBadge(if (configured) "已配置 · 未验证连接" else "配置未齐全", if (configured) AppTheme.colors.accentSoft else AppTheme.colors.warning)
             ManagementGroup("接口与模型") {
                 GlassTextField(url, { url = it; saved = false }, "完整 API 地址", enabled = !busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), modifier = Modifier.testTag("ai-provider-url"))
                 GlassTextField(model, { model = it; saved = false }, "视觉模型 ID", enabled = !busy, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), modifier = Modifier.testTag("ai-provider-model"))
                 GlassSwitchRow("允许模型思考", thinking, { thinking = it; saved = false }, enabled = !busy)
             }
-            ManagementGroup("同时处理数量") {
-                Text("照片、视频和抽样调试共享此上限。提高数量可能增加供应商限流。", color = AppTheme.colors.secondary)
-                FlowRow(Modifier.selectableGroup()) {
+            ManagementGroup("并发上限") {
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..8).forEach { count ->
                         GlassChoiceChip("$count", concurrency == count, { concurrency = count; saved = false }, enabled = !busy)
                     }
                 }
             }
             ManagementGroup("API 密钥") {
-                Text(if (original!!.getBoolean("apiKeyConfigured")) "服务器已保存密钥" else "尚未设置密钥", color = AppTheme.colors.secondary)
+                Text(if (original!!.getBoolean("apiKeyConfigured")) "已保存密钥" else "未设置密钥", color = AppTheme.colors.tertiary, fontSize = 12.5.sp)
                 Column(Modifier.selectableGroup()) {
                     KeyUpdate.entries.forEach { option ->
                         GlassChoiceRow(when (option) { KeyUpdate.KEEP -> "保留现有密钥"; KeyUpdate.REPLACE -> "替换密钥"; KeyUpdate.CLEAR -> "清除密钥" },
@@ -191,15 +219,14 @@ internal fun AiProviderSettings(repository: SystemRepository, onClose: () -> Uni
                 if (keyUpdate == KeyUpdate.REPLACE) GlassTextField(key, { key = it; saved = false }, "新密钥", visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false), enabled = !busy, modifier = Modifier.testTag("ai-provider-key"))
             }
             val valid = url.trim().length in 8..2048 && model.trim().length in 1..200 && (keyUpdate != KeyUpdate.REPLACE || key.isNotBlank() && key.length <= 4096)
-            GlassSettingsAction("保存配置", { busy = true; error = null; saved = false; scope.launch {
+            GlassPrimaryButton("保存配置", { busy = true; error = null; saved = false; scope.launch {
                 try { val value=repository.saveAi(aiSettingsBody(url, model, thinking, keyUpdate, key, concurrency)); withContext(Dispatchers.Main.immediate) { adopt(value); saved = true } }
                 catch (cancel: CancellationException) { throw cancel }
                 catch (problem: Exception) { withContext(Dispatchers.Main.immediate) { error = problem.message ?: "保存失败" } }
                 finally { withContext(Dispatchers.Main.immediate) { busy = false } }
-            } }, enabled = !busy && valid)
+            } }, Modifier.fillMaxWidth(), enabled = !busy && valid)
         }
-        if (saved) Text("配置已保存", color = AppTheme.colors.text)
-        error?.let { Text(it, color = AppTheme.colors.text) }
-        if (original == null && !loading) GlassSettingsAction("重新读取配置", { retry++ })
+        if (saved) Text("配置已保存", color = AppTheme.colors.accentSoft, fontSize = 13.5.sp)
+        error?.let { GlassErrorBanner(it, retryLabel = "重新读取", onRetry = if (original == null && !loading) ({ retry++ }) else null) }
     }
 }

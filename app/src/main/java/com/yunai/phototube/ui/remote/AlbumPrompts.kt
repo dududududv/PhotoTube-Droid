@@ -2,8 +2,12 @@ package com.yunai.phototube.ui.remote
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.ui.GlassTextField
-import com.yunai.phototube.ui.GlassSettingsAction
 import com.yunai.phototube.ui.GlassChoiceChip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,9 +46,8 @@ internal fun AlbumPrompts(repository: AlbumRepository, album: RemoteAlbum, onSav
     val allowed = runCatching {allowedTagLines(allowedText)}
     val valid = allowed.isSuccess && photo.trim().length <= 4000 && video.trim().length <= 4000
     val changed = valid && albumPromptChanges(album.raw, photo, video, gridSize,allowed.getOrThrow()).length() > 0
-    ManagementPage("相册 AI 提示词", onClose, dismissEnabled = !busy) {
-        Text(album.name, color = AppTheme.colors.secondary)
-        Text("照片与视频分别配置。留空恢复对应的系统默认提示词，修改只影响之后创建的任务。", color = AppTheme.colors.secondary)
+    ManagementPage("AI 提示词", onClose, dismissEnabled = !busy, compactHeader = true) {
+        Text("${album.name} · 留空恢复默认，仅影响新任务", color = AppTheme.colors.tertiary, fontSize = 12.5.sp)
         ManagementGroup("照片提示词") {
             GlassTextField(photo, { photo = it }, "照片提示词内容", enabled = !busy, singleLine = false, minLines = 3, maxLines = 8,
                 supportingText = { Text("${photo.trim().length}/4000") }, isError = photo.trim().length > 4000, modifier = Modifier.fillMaxWidth().testTag("photo-ai-prompt"))
@@ -55,24 +58,23 @@ internal fun AlbumPrompts(repository: AlbumRepository, album: RemoteAlbum, onSav
         }
         ManagementGroup("允许的 AI 标签") {
             GlassTextField(allowedText,{allowedText=it},"每行一个标签",enabled=!busy,singleLine=false,minLines=2,maxLines=6,isError=allowed.isFailure,modifier=Modifier.fillMaxWidth())
-            Text("留空不限制；逗号属于标签名称。照片与视频共用，最多 100 个。修改后只影响新任务；对已有结果应用需手动全部重跑。",color=AppTheme.colors.secondary)
-            allowed.exceptionOrNull()?.message?.let {Text(it,color=AppTheme.colors.text)}
+            Text("留空不限，逗号为名称字符，最多 100 个",color=AppTheme.colors.tertiary,fontSize=12.sp)
+            allowed.exceptionOrNull()?.message?.let {Text(it,color=AppTheme.colors.destructive,fontSize=12.5.sp)}
         }
         ManagementGroup("视频拼图") {
-            Text("每个视频使用一张拼图作为模型输入。", color = AppTheme.colors.secondary)
             FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (3..5).forEach { size -> GlassChoiceChip("$size × $size · ${size * size} 帧", gridSize == size, { gridSize = size }, enabled = !busy) }
             }
         }
-        GlassSettingsAction("抽样调试当前草稿", { sampling = true }, enabled = !busy && valid)
-        error?.let { Text(it, color = AppTheme.colors.text) }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        GlassSettingsAction("保存提示词", { busy = true; error = null; scope.launch {
+        error?.let { GlassErrorBanner(it) }
+        if (busy) GlassInlineProgress()
+        GlassPrimaryButton("保存提示词", { busy = true; error = null; scope.launch {
             try { onSaved(repository.update(album.id, albumPromptChanges(album.raw, photo, video, gridSize,allowed.getOrThrow()))) }
             catch (cancel: CancellationException) { throw cancel }
             catch (problem: Exception) { error = problem.message ?: "保存失败" }
             finally { busy = false }
-        } }, enabled = !busy && changed)
+        } }, Modifier.fillMaxWidth(), enabled = !busy && changed)
+        GlassSecondaryButton("抽样调试当前草稿", { sampling = true }, Modifier.fillMaxWidth(), enabled = !busy && valid)
     }
     if (sampling) AlbumAiSampleScreen(repository.server, album, photo, video, gridSize, onClose = { sampling = false }, allowedTags=allowed.getOrDefault(emptyList()))
 }

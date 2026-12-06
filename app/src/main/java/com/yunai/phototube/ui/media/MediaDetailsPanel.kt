@@ -146,7 +146,7 @@ internal fun BoxScope.MediaDetailsPanel(photo: Photo, metadata: MediaMetadata?, 
             IconButton(onClick = ::back, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)
                 .padding(start = 8.dp).semantics { contentDescription = "返回照片信息" }) { MediaIcon(MediaSymbol.BACK, accent) }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = MediaColors.text)
+        if (busy) com.yunai.phototube.ui.GlassInlineProgress()
         error?.let { Text(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = MediaColors.text) }
         if (needsRefresh) TextButton(onClick = {
             if (!busy && source != null) { busy = true; scope.launch {
@@ -294,7 +294,7 @@ private fun DetailTagPicker(server: PhotoTubeServer, current: List<PhotoTag>, en
                     Icon(Icons.Rounded.Add, "添加", Modifier.size(18.dp), tint = MediaColors.secondary)
                 }
             } }
-            if (rows.loadState.refresh is LoadState.Loading || rows.loadState.append is LoadState.Loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (rows.loadState.refresh is LoadState.Loading || rows.loadState.append is LoadState.Loading) item { com.yunai.phototube.ui.GlassInlineProgress() }
             val failure = (rows.loadState.refresh as? LoadState.Error) ?: (rows.loadState.append as? LoadState.Error)
             if (failure != null) item { TextButton(onClick = rows::retry) { Text("加载失败，重试", color = MediaColors.text) } }
             if (query.isNotBlank() && query == keyword.trim() && rows.loadState.refresh is LoadState.NotLoading && rows.itemSnapshotList.items.none { it.name == query } && current.none { it.name == query }) item {

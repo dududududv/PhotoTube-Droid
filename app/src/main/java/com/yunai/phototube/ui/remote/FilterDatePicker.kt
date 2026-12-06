@@ -17,7 +17,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.yunai.phototube.ui.GlassSettingsAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.ui.GlassTextField
 import com.yunai.phototube.ui.theme.AppTheme
 import java.time.*
@@ -49,24 +52,24 @@ internal fun CalendarDatePicker(initial: LocalDate?, title: String, description:
     val selected = if (input.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) runCatching { LocalDate.parse(input) }.getOrNull()?.takeIf { it.year in 1..9999 } else null
     val editable = !closing
     ManagementPage(title, { result?.let {onSelect(LocalDate.parse(it))} ?: onClose() },
-        closeRequested=closing, onCloseAttempt={closing=true;true}) {
-        Text(description,color=AppTheme.colors.secondary)
-        GlassSettingsAction(if(typing) "显示日历" else "输入日期",{
+        compactHeader=true, closeRequested=closing, onCloseAttempt={closing=true;true}) {
+        if (description.isNotBlank()) Text(description,color=AppTheme.colors.tertiary,fontSize=12.5.sp)
+        GlassSecondaryButton(if(typing) "显示日历" else "输入日期",{
             typing=!typing
             if(!typing && selected!=null) monthText=YearMonth.from(selected).toString()
-        },enabled=editable)
+        },Modifier.fillMaxWidth(),enabled=editable,height=40.dp)
         if(typing) {
-            GlassTextField(input,{input=it},"日期（年-月-日）",enabled=editable,modifier=Modifier.testTag("filter-date-input"),
+            GlassTextField(input,{input=it},"日期（YYYY-MM-DD）",enabled=editable,modifier=Modifier.testTag("filter-date-input"),
                 isError=input.isNotEmpty() && selected==null,
-                supportingText={Text(if(input.isNotEmpty() && selected==null) "请输入有效日期，例如 2026-09-17" else "格式：YYYY-MM-DD")})
+                supportingText={if(input.isNotEmpty() && selected==null) Text("请输入有效日期，例如 2026-09-17")})
         } else {
             ManagementGroup("${month.year}年${month.monthValue}月") {
-                Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.weight(1f)) {GlassSettingsAction("上个月",{monthText=month.minusMonths(1).toString()},enabled=editable && month>YearMonth.of(1,1))}
-                    Box(Modifier.weight(1f)) {GlassSettingsAction("下个月",{monthText=month.plusMonths(1).toString()},enabled=editable && month<YearMonth.of(9999,12))}
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    GlassSecondaryButton("上个月",{monthText=month.minusMonths(1).toString()},Modifier.weight(1f),enabled=editable && month>YearMonth.of(1,1),height=36.dp)
+                    GlassSecondaryButton("下个月",{monthText=month.plusMonths(1).toString()},Modifier.weight(1f),enabled=editable && month<YearMonth.of(9999,12),height=36.dp)
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    listOf("一","二","三","四","五","六","日").forEach {Text(it,Modifier.weight(1f),color=AppTheme.colors.secondary,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
+                    listOf("一","二","三","四","五","六","日").forEach {Text(it,Modifier.weight(1f),color=AppTheme.colors.tertiary,fontSize=12.5.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)}
                 }
                 val offset = month.atDay(1).dayOfWeek.value-1
                 val weeks = (offset+month.lengthOfMonth()+6)/7
@@ -75,17 +78,18 @@ internal fun CalendarDatePicker(initial: LocalDate?, title: String, description:
                         Row(Modifier.fillMaxWidth()) {
                             repeat(7) {column ->
                                 val number=week*7+column-offset+1
-                                if(number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(48.dp))
+                                if(number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f).height(44.dp))
                                 else {
                                     val day=month.atDay(number)
                                     val checked=selected==day
-                                    Box(Modifier.weight(1f).heightIn(min=48.dp).clip(CircleShape)
-                                        .background(if(checked) AppTheme.colors.subtle else AppTheme.colors.group)
+                                    Box(Modifier.weight(1f).heightIn(min=44.dp).clip(CircleShape)
+                                        .background(if(checked) AppTheme.colors.accent else androidx.compose.ui.graphics.Color.Transparent)
                                         .selectable(checked,enabled=editable,role=Role.RadioButton,onClick={input=day.toString()})
                                         .testTag("filter-day-$day").semantics {contentDescription="${day.year}年${day.monthValue}月${day.dayOfMonth}日"},
                                         contentAlignment=Alignment.Center) {
-                                        Text("$number",color=if(checked) AppTheme.colors.accent else AppTheme.colors.text,
-                                            fontWeight=if(checked) FontWeight.Bold else FontWeight.Normal)
+                                        Text("$number",color=if(checked) AppTheme.colors.onAccent else AppTheme.colors.text,
+                                            fontSize=14.sp,style=TextStyle(fontFeatureSettings="tnum"),
+                                            fontWeight=if(checked) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
                             }
@@ -94,8 +98,10 @@ internal fun CalendarDatePicker(initial: LocalDate?, title: String, description:
                 }
             }
         }
-        Text(selected?.let {"已选：${it.year}年${it.monthValue}月${it.dayOfMonth}日"} ?: "请选择日期",color=AppTheme.colors.secondary)
-        GlassSettingsAction(confirmLabel,{selected?.let {result=it.toString();closing=true}},enabled=editable && selected!=null)
-        GlassSettingsAction("取消",{closing=true},enabled=editable)
+        Text(selected?.let {"已选 ${it.year}年${it.monthValue}月${it.dayOfMonth}日"} ?: "请选择日期",color=AppTheme.colors.secondary,fontSize=13.sp,style=TextStyle(fontFeatureSettings="tnum"))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            GlassSecondaryButton("取消",{closing=true},Modifier.weight(1f),enabled=editable)
+            GlassPrimaryButton(confirmLabel,{selected?.let {result=it.toString();closing=true}},Modifier.weight(1f),enabled=editable && selected!=null)
+        }
     }
 }

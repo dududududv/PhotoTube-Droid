@@ -29,7 +29,13 @@ import androidx.paging.compose.*
 import coil3.compose.AsyncImage
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.theme.*
-import com.yunai.phototube.ui.GlassSettingsAction
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import com.yunai.phototube.glass.LiquidSlider
 import com.kyant.backdrop.backdrops.*
 import kotlinx.coroutines.*
@@ -81,34 +87,36 @@ internal fun AlbumMemberPicker(repository:AlbumRepository,album:RemoteAlbum?,onC
                       } }
                   }
               }
-              LazyColumn(Modifier.fillMaxSize().testTag("album-member-grid"),state=listState,verticalArrangement=Arrangement.spacedBy(6.dp)) {
+              LazyColumn(Modifier.fillMaxSize().testTag("album-member-grid"),state=listState,verticalArrangement=Arrangement.spacedBy(PhotoWallMetrics.gap)) {
                 item(key="selection-guidance") {
-                    Text(if(remove) "选择要移除的照片，原文件会保留" else if(selected.size==500) "已选 500 项，已达到单次上限" else "已选 ${selected.size} 项",color=AppTheme.colors.secondary)
+                    Text(if(remove) "移除不删原文件 · 已选 ${selected.size} 项" else if(selected.size==500) "已达上限 500 项" else "已选 ${selected.size} 项",
+                        color=AppTheme.colors.tertiary,fontSize=12.5.sp,style=TextStyle(fontFeatureSettings="tnum"),
+                        modifier=Modifier.padding(horizontal=PhotoWallMetrics.headerInset-PhotoWallMetrics.horizontalInset,vertical=4.dp))
                 }
-                if(error!=null) item(key="selection-error") { Text(error!!,color=AppTheme.colors.secondary) }
+                if(error!=null) item(key="selection-error") { GlassErrorBanner(error!!, Modifier.padding(horizontal=14.dp,vertical=4.dp)) }
                 items(rows,key={it.key}) {row ->
-                  Row(Modifier.fillMaxWidth().height(row.height.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                  Row(Modifier.fillMaxWidth().height(row.height.dp),horizontalArrangement=Arrangement.spacedBy(PhotoWallMetrics.gap)) {
                    row.photos.forEach {photo -> key(photo.asset.id) {
                     val asset=photo.asset
-                    Box(Modifier.semantics { this.selected = asset.id in selected }.testTag("member-select-${asset.id}").width((row.height*photo.ratio).dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(AppTheme.colors.subtle).clickable(enabled=!busy && !closeRequested && (selected.size<500 || asset.id in selected)) {selected=if(asset.id in selected) selected-asset.id else selected+asset.id; if(drafting) draftAssets=draftAssets+(asset.id to asset)}) {
+                    Box(Modifier.semantics { this.selected = asset.id in selected }.testTag("member-select-${asset.id}").width((row.height*photo.ratio).dp).fillMaxHeight().clip(RoundedCornerShape(PhotoWallMetrics.tileCorner)).background(AppTheme.colors.subtle).clickable(enabled=!busy && !closeRequested && (selected.size<500 || asset.id in selected)) {selected=if(asset.id in selected) selected-asset.id else selected+asset.id; if(drafting) draftAssets=draftAssets+(asset.id to asset)}) {
                         AssetThumbnail(asset,repository.server,Modifier.fillMaxSize())
-                        MediaSelectionMark(asset.id in selected, Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp))
+                        MediaSelectionMark(asset.id in selected, Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp))
                     }
                    } }
                   }
                 }
-                if(items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item {CircularProgressIndicator()}
+                if(items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item {GlassInlineProgress(Modifier.padding(16.dp))}
                 val failure=(items.loadState.refresh as? LoadState.Error) ?: (items.loadState.append as? LoadState.Error)
-                if(failure!=null) item {GlassSettingsAction("加载失败，重试", items::retry, enabled = !busy && !closeRequested)}
-                if(items.loadState.refresh is LoadState.NotLoading && items.itemCount==0) item {Text(if(remove) "相册中没有可移除的内容" else "暂无可添加内容",color=AppTheme.colors.secondary)}
+                if(failure!=null) item {GlassErrorBanner("加载失败", Modifier.padding(14.dp), onRetry=if(!busy && !closeRequested) items::retry else null)}
+                if(items.loadState.refresh is LoadState.NotLoading && items.itemCount==0) item {GlassEmptyState(if(remove) "相册中没有可移除的内容" else "暂无可添加内容")}
               }
             }
-            if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f)) { GlassSettingsAction("取消", {closeRequested=true}, enabled = !busy && !closeRequested) }
-                Box(Modifier.weight(1f)) { GlassSettingsAction(if(drafting) "完成选择" else "${if(remove) "移除" else "添加"} ${selected.size} 项", {
-                    if (busy || closeRequested) return@GlassSettingsAction
-                    if(drafting) {picked=selected.mapNotNull(draftAssets::get);closeRequested=true;return@GlassSettingsAction}
+            if(busy) GlassInlineProgress(Modifier.padding(horizontal=14.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                GlassSecondaryButton("取消", {closeRequested=true}, Modifier.weight(1f), enabled = !busy && !closeRequested, height = 44.dp)
+                GlassPrimaryButton(if(drafting) "完成选择" else "${if(remove) "移除" else "添加"} ${selected.size} 项", {
+                    if (busy || closeRequested) return@GlassPrimaryButton
+                    if(drafting) {picked=selected.mapNotNull(draftAssets::get);closeRequested=true;return@GlassPrimaryButton}
                     val submitted = selected.toSet()
                     busy = true; error = null
                     scope.launch {
@@ -122,7 +130,7 @@ internal fun AlbumMemberPicker(repository:AlbumRepository,album:RemoteAlbum?,onC
                                 selected = remaining
                                 onChanged()
                                 if (remaining.isEmpty()) closeRequested = true else {
-                                    val messages = failures.map { it.message } + if (missing.isNotEmpty()) listOf("${missing.size} 项未返回结果，请刷新后核对") else emptyList()
+                                    val messages = failures.map { it.message } + if (missing.isNotEmpty()) listOf("${missing.size} 项未返回结果，请刷新核对") else emptyList()
                                     error = "${succeeded.size} 项已${if (remove) "移除" else "添加"}；" + messages.joinToString("；")
                                 }
                             }
@@ -130,7 +138,7 @@ internal fun AlbumMemberPicker(repository:AlbumRepository,album:RemoteAlbum?,onC
                         catch (problem: Exception) { withContext(Dispatchers.Main.immediate) { error = problem.message } }
                         finally { withContext(NonCancellable + Dispatchers.Main.immediate) { busy = false } }
                     }
-                }, enabled = !busy && !closeRequested && (drafting || selected.isNotEmpty())) }
+                }, Modifier.weight(1f), enabled = !busy && !closeRequested && (drafting || selected.isNotEmpty()), height = 44.dp, destructive = remove)
             }
 
     }
@@ -196,9 +204,9 @@ internal fun AlbumCoverEditor(repository:AlbumRepository,album:RemoteAlbum,asset
         Text("垂直位置 · ${(y * 100).roundToInt()}%", color = AppTheme.colors.text)
         LiquidSlider({ y }, { y = it }, 0f..1f, .001f, backdrop,
             Modifier.heightIn(min = 48.dp).testTag("cover-focus-y"), enabled = enabled)
-        error?.let { Text(it, color = AppTheme.colors.secondary) }
-        GlassSettingsAction(if (busy) "正在保存" else "保存封面", {
-            if (!enabled) return@GlassSettingsAction
+        error?.let { GlassErrorBanner(it) }
+        GlassPrimaryButton(if (busy) "正在保存…" else "保存封面", {
+            if (!enabled) return@GlassPrimaryButton
             val body = JSONObject().put("coverAssetId", asset.id)
                 .put("coverFocalPoint", JSONObject().put("x", x).put("y", y))
             busy = true; error = null
@@ -208,12 +216,10 @@ internal fun AlbumCoverEditor(repository:AlbumRepository,album:RemoteAlbum,asset
                 catch (problem: Exception) { error = problem.message }
                 finally { busy = false }
             }
-        }, enabled = enabled)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {
-                GlassSettingsAction("居中", { x = .5f; y = .5f }, enabled = enabled && (x != .5f || y != .5f))
-            }
-            Box(Modifier.weight(1f)) { GlassSettingsAction("取消", { closing = true }, enabled = enabled) }
+        }, Modifier.fillMaxWidth(), enabled = enabled)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassSecondaryButton("居中", { x = .5f; y = .5f }, Modifier.weight(1f), enabled = enabled && (x != .5f || y != .5f))
+            GlassSecondaryButton("取消", { closing = true }, Modifier.weight(1f), enabled = enabled)
         }
     }
 }

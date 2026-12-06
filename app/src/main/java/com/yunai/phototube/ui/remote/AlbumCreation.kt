@@ -6,12 +6,18 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.SettingsGroupCard
 import com.yunai.phototube.ui.SettingsNavigationRow
 import com.yunai.phototube.ui.GlassTextField
 import com.yunai.phototube.ui.GlassChoiceChip
 import com.yunai.phototube.ui.GlassSegmentedControl
 import com.yunai.phototube.ui.GlassOptionRow
-import com.yunai.phototube.ui.GlassSettingsAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -97,31 +103,33 @@ internal fun CreateRemoteAlbum(repository:AlbumRepository,onClose:()->Unit,onCre
     }
     val editable = !saving && !createUnconfirmed && !closeRequested && createdAlbum==null
     ManagementPage("新建相册", onClose={createdAlbum?.let(onCreated) ?: onClose()}, dismissEnabled=!saving,
-        closeRequested=closeRequested || creationComplete) {
+        compactHeader=true, closeRequested=closeRequested || creationComplete) {
             GlassTextField(name,{name=it},"名称",enabled=editable)
             GlassSegmentedControl(listOf("NORMAL" to "普通相册", "PATH_SYNC" to "同步目录", "SMART" to "智能相册"),
                 kind, { kind = it }, enabled = editable)
             if(kind=="PATH_SYNC") {
-                Text("选择服务端目录，创建后按相册配置同步内容。")
-                Text(if(path.isEmpty()) "媒体根目录" else path)
-                if(path.isNotEmpty()) GlassSettingsAction("上一级",{path=path.substringBeforeLast('/',"")},enabled=editable)
-                if(loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text(if(path.isEmpty()) "媒体根目录" else path, color=AppTheme.colors.tertiary, fontSize=13.sp)
+                if(path.isNotEmpty()) GlassSecondaryButton("上一级",{path=path.substringBeforeLast('/',"")},enabled=editable,height=36.dp)
+                if(loading) GlassInlineProgress()
                 listing?.let {folders ->
                     val library=folders.getString("libraryId")
                     if(path.isNotEmpty()) GlassOptionRow(if(path in selected) "取消选择此目录" else "选择此目录",path in selected,
                         {selected=if(it) selected+(path to library) else selected-path},enabled=editable && (selected.size<100 || path in selected))
                     val children=folders.getJSONArray("items")
-                    for(i in 0 until children.length()) {val child=children.getJSONObject(i);SettingsNavigationRow(child.getString("name"),{path=child.getString("path")},enabled=editable)}
-                    if(children.length()==0) Text("没有子目录")
+                    if (children.length() > 0) SettingsGroupCard {
+                        for(i in 0 until children.length()) {val child=children.getJSONObject(i);SettingsNavigationRow(child.getString("name"),{path=child.getString("path")},enabled=editable)}
+                    } else Text("没有子目录", color=AppTheme.colors.tertiary, fontSize=13.sp)
                 }
                 selected.keys.forEach {folder -> GlassOptionRow("$folder · 移除",true,{selected=selected-folder},enabled=editable)}
             } else if(kind=="NORMAL") {
-                SettingsNavigationRow(if(photos.isEmpty()) "选择照片" else "已选 ${photos.size} 项 · 更改",{pickingPhotos=true},enabled=editable)
+                SettingsGroupCard {
+                    SettingsNavigationRow(if(photos.isEmpty()) "选择照片" else "已选 ${photos.size} 项",{pickingPhotos=true},enabled=editable,value=if(photos.isEmpty()) "可选" else "更改")
+                }
                 if(photos.isNotEmpty()) {
-                    Text("选择一张作为封面",color=AppTheme.colors.secondary)
+                    Text("选择封面",color=AppTheme.colors.tertiary,fontSize=12.5.sp)
                     LazyRow(Modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         items(photos,key={it.id}) {asset ->
-                            Box(Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)).testTag("draft-cover-${asset.id}")
+                            Box(Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)).testTag("draft-cover-${asset.id}")
                                 .semantics {contentDescription="封面：${asset.fileName}"}
                                 .selectable(coverId==asset.id,enabled=editable,role=Role.RadioButton) {coverId=asset.id}) {
                                 AssetThumbnail(asset,repository.server,Modifier.fillMaxSize())
@@ -129,23 +137,21 @@ internal fun CreateRemoteAlbum(repository:AlbumRepository,onClose:()->Unit,onCre
                             }
                         }
                     }
-                } else Text("可以先建空相册，稍后再添加照片。",color=AppTheme.colors.secondary)
+                }
             }
             else {
-                Text("按规则自动收集已入库内容")
                 GlassSegmentedControl(listOf(null to "全部", WallKind.PHOTO to "照片", WallKind.VIDEO to "视频"),
                     smartKind, { smartKind = it }, enabled = editable)
                 GlassOptionRow("只包含收藏",favorite,{favorite=it},enabled=editable)
             }
-            error?.let {Text(it);if(kind=="PATH_SYNC") GlassSettingsAction("重新读取目录",{retry++},enabled=editable && !loading)}
+            error?.let {GlassErrorBanner(it, retryLabel="重试", onRetry=if(kind=="PATH_SYNC" && editable && !loading) ({retry++}) else null)}
             if(createdAlbum!=null && !saving && !creationComplete) {
-                if(error==null) Text("相册已创建，请进入相册核对照片和封面。")
-                GlassSettingsAction("进入已建相册",{closeRequested=true})
+                GlassPrimaryButton("进入已建相册",{closeRequested=true},Modifier.fillMaxWidth())
             }
-            if(createUnconfirmed && !saving) Text("创建结果未确认，请返回相册列表核对，避免重复创建。")
-        GlassSettingsAction(if(saving) "正在创建…" else "创建", ::submit,
+            if(createUnconfirmed && !saving) Text("创建结果未确认，请返回列表核对", color=AppTheme.colors.warning, fontSize=13.sp)
+        GlassPrimaryButton(if(saving) "正在创建…" else "创建", ::submit, Modifier.fillMaxWidth(),
             enabled=editable && !closeRequested && createdAlbum==null && name.trim().length in 1..120 && (kind!="PATH_SYNC" || selected.isNotEmpty()))
-        if(createdAlbum==null) GlassSettingsAction(if(createUnconfirmed) "返回相册列表" else "取消", {closeRequested=true}, enabled=!saving)
+        if(createdAlbum==null) GlassSecondaryButton(if(createUnconfirmed) "返回相册列表" else "取消", {closeRequested=true}, Modifier.fillMaxWidth(), enabled=!saving)
     }
     if(pickingPhotos) AlbumMemberPicker(repository,album=null,onChanged={},onClose={pickingPhotos=false},
         draftSelection=photos,onPicked={chosen ->
@@ -218,32 +224,36 @@ internal fun AlbumScanDialog(repository:AlbumRepository,album:RemoteAlbum,onClos
             }
         }
     }
-    ManagementPage("扫描文件夹", onClose, closeRequested=closing, onCloseAttempt={closing=true;true}) {
-        Text("仅扫描“${album.name}”启用的目录；关闭此窗口不会取消服务器任务。")
+    ManagementPage("扫描文件夹", onClose, compactHeader=true, closeRequested=closing, onCloseAttempt={closing=true;true}) {
+        Text("${album.name} · 后台运行", color=AppTheme.colors.tertiary, fontSize=13.sp)
         if(historyRun == null) {
-            FlowRow(Modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf("INCREMENTAL" to "扫描新增", "FULL" to "强制重新扫描").forEach { (mode,label) ->
-                    GlassChoiceChip(label,scanMode==mode,{scanMode=mode},enabled=!busy && !closing && !startUnconfirmed && run?.optString("state") !in listOf("PENDING","RUNNING"))
-                }
-            }
-            Text(if(scanMode=="FULL") "重新处理所有文件的媒体信息和缩略图，保留标签、编辑及原文件，不触发 AI。" else "处理新增、变更及此前失败或未完成的文件。")
+            GlassSegmentedControl(listOf("INCREMENTAL" to "扫描新增", "FULL" to "强制重扫"), scanMode, { scanMode = it },
+                enabled=!busy && !closing && !startUnconfirmed && run?.optString("state") !in listOf("PENDING","RUNNING"))
+            Text(if(scanMode=="FULL") "重算元数据与缩略图，保留标签与编辑，不触发 AI" else "处理新增、变更及未完成文件", color=AppTheme.colors.tertiary, fontSize=12.5.sp)
         }
-        run?.let {Text("状态：${albumRunLabel(it.optString("state"))}\n成功 ${it.optInt("succeededPaths")} · 失败 ${it.optInt("failedPaths")} · 离线 ${it.optInt("offlinePaths")}")}
-        run?.nullString("error")?.let {Text(it)}
+        run?.let {
+            ManagementGroup("扫描状态") {
+                TaskStateBadge(it.optString("state"))
+                Text("成功 ${it.optInt("succeededPaths")} · 失败 ${it.optInt("failedPaths")} · 离线 ${it.optInt("offlinePaths")}", color=AppTheme.colors.secondary, fontSize=13.sp, style=TextStyle(fontFeatureSettings="tnum"))
+                it.nullString("error")?.let { err -> Text(err, color=AppTheme.colors.destructive, fontSize=13.sp) }
+            }
+        }
         results?.let {paths ->for(i in 0 until paths.length()) {
             val result=paths.getJSONObject(i)
-            Text(result.optString("relativePath")+" · "+albumRunLabel(result.optString("state")),modifier=Modifier.padding(top=12.dp))
-            Text("发现 ${result.optLong("discoveredCount")} · 新增 ${result.optLong("addedCount")} · 移除关系 ${result.optLong("removedCount")} · 跳过 ${result.optLong("skippedCount")}")
-            val diagnostic=result.optJSONObject("diagnostic")
-            (diagnostic?.optString("message") ?: result.nullString("error"))?.let {Text(it)}
-            diagnostic?.let {Text("${it.getString("stage")} · ${it.getString("code")}",color=AppTheme.colors.secondary)}
+            ManagementGroup(result.optString("relativePath")) {
+                TaskStateBadge(result.optString("state"))
+                Text("发现 ${result.optLong("discoveredCount")} · 新增 ${result.optLong("addedCount")} · 移除 ${result.optLong("removedCount")} · 跳过 ${result.optLong("skippedCount")}", color=AppTheme.colors.secondary, fontSize=12.5.sp, style=TextStyle(fontFeatureSettings="tnum"))
+                val diagnostic=result.optJSONObject("diagnostic")
+                (diagnostic?.optString("message") ?: result.nullString("error"))?.let {Text(it, color=AppTheme.colors.text, fontSize=13.sp)}
+                diagnostic?.let {Text("${it.getString("stage")} · ${it.getString("code")}",color=AppTheme.colors.tertiary,fontSize=12.sp)}
+            }
         }}
-        if(startUnconfirmed && !busy) Text("启动结果未确认，请关闭此窗口并查看最近一次扫描，避免重复启动。")
-        error?.let {Text(it);if(id!=null) GlassSettingsAction("重新查询状态",{retry++},enabled=!closing)}
+        if(startUnconfirmed && !busy) Text("启动结果未确认，请返回查看最近一次扫描", color=AppTheme.colors.warning, fontSize=13.sp)
+        error?.let {GlassErrorBanner(it, retryLabel="重新查询", onRetry=if(id!=null && !closing) ({retry++}) else null)}
         if (historyRun == null && (run == null || run?.optString("state") !in listOf("PENDING", "RUNNING"))) {
-            GlassSettingsAction(if (busy) "正在启动…" else "开始扫描", ::startScan, enabled = !busy && !startUnconfirmed && !closing)
+            GlassPrimaryButton(if (busy) "正在启动…" else "开始扫描", ::startScan, Modifier.fillMaxWidth(), enabled = !busy && !startUnconfirmed && !closing)
         }
-        GlassSettingsAction("关闭", {closing=true}, enabled=!closing)
+        GlassSecondaryButton("关闭", {closing=true}, Modifier.fillMaxWidth(), enabled=!closing)
     }
 }
 

@@ -3,7 +3,19 @@ package com.yunai.phototube.ui.remote
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +42,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.kyant.backdrop.backdrops.*
 import com.yunai.phototube.data.*
 import com.yunai.phototube.ui.GlassChoiceChip
-import com.yunai.phototube.ui.GlassSettingsAction
 import androidx.compose.foundation.selection.selectableGroup
 import com.yunai.phototube.glass.LiquidButton
 import com.yunai.phototube.ui.media.*
@@ -114,69 +125,71 @@ internal fun AlbumAiScreen(server: PhotoTubeServer, album: RemoteAlbum, onChange
             Column(Modifier.fillMaxSize().layerBackdrop(scene).background(colors.groupedBackground)
                 .statusBarsPadding().navigationBarsPadding().padding(top = 80.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
                 .padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("AI 打标", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = colors.text)
-                Text(album.name, color = colors.secondary)
+                Text("AI 打标", fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, color = colors.text)
+                Text("${album.name} · 后台运行", color = colors.tertiary, fontSize = 13.sp)
                 AiGroup {
-                    Text("整理相册中的内容", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-                    Text("使用已保存的照片或视频提示词。任务在服务器后台执行，离开页面后会继续。", color = colors.secondary)
                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AiMediaScope.entries.forEach { choice ->
                             GlassChoiceChip(choice.label, mediaScope == choice, { mediaScope = choice }, enabled = !busy && runs.none { it.active }, modifier = Modifier.testTag("ai-scope-${choice.name}"))
                         }
                     }
-                    if (mediaScope != AiMediaScope.PHOTO) Text("视频由服务器提取带时间戳的画面后打标，不上传视频原文件。", color = colors.secondary)
+                    if (mediaScope != AiMediaScope.PHOTO) Text("视频按服务器抽取帧打标，不上传原文件", color = colors.tertiary, fontSize = 12.sp)
                     val available = !loading && !busy && error == null && runs.none { it.active }
-                    GlassSettingsAction(if (mediaScope == AiMediaScope.PHOTO) "新照片打标" else if (mediaScope == AiMediaScope.VIDEO) "新视频打标" else "新内容打标",
-                        { execute { val run = repository.create(album.id, AiScanMode.INCREMENTAL, mediaScope); replace(run); expanded = run.id } }, enabled = available, modifier = Modifier.testTag("ai-incremental"))
-                    GlassSettingsAction("全部重新打标", { confirmation = AiConfirmation(null, AiScanMode.FULL, mediaScope) }, enabled = available)
-                    if (runs.any { it.active }) Text("当前相册已有未结束任务，请先完成或取消。", color = colors.secondary)
+                    GlassPrimaryButton(if (mediaScope == AiMediaScope.PHOTO) "新照片打标" else if (mediaScope == AiMediaScope.VIDEO) "新视频打标" else "新内容打标",
+                        { execute { val run = repository.create(album.id, AiScanMode.INCREMENTAL, mediaScope); replace(run); expanded = run.id } }, Modifier.fillMaxWidth().testTag("ai-incremental"), enabled = available)
+                    GlassSecondaryButton("全部重新打标", { confirmation = AiConfirmation(null, AiScanMode.FULL, mediaScope) }, Modifier.fillMaxWidth(), enabled = available)
+                    if (runs.any { it.active }) Text("已有进行中任务，请先完成或取消", color = colors.warning, fontSize = 12.5.sp)
                 }
-                if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                error?.let { problem -> AiGroup {
-                    Text(problem.message ?: "请求失败", color = colors.text)
-                    if (problem is ServerError) Text(listOfNotNull(problem.code, problem.logId).joinToString(" · "), color = colors.secondary, fontSize = 12.sp)
-                    GlassSettingsAction("重新读取任务状态", { error = null; refresh++ }, enabled = !busy)
-                } }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("最近任务", fontWeight = FontWeight.SemiBold, color = colors.text)
-                    Box(Modifier.width(88.dp)) { GlassSettingsAction("刷新", { error = null; refresh++ }, enabled = !busy && !loading) }
+                if (loading || busy) GlassInlineProgress()
+                error?.let { problem ->
+                    val logInfo = if (problem is ServerError) listOfNotNull(problem.code, problem.logId).joinToString(" · ") else null
+                    GlassErrorBanner(problem.message ?: "请求失败", logId = logInfo, retryLabel = "重试", onRetry = if (!busy) ({ error = null; refresh++ }) else null)
                 }
-                if (!loading && runs.isEmpty() && error == null) Text("尚无 AI 打标任务", color = colors.secondary)
+                Text("最近任务", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = colors.tertiary, modifier = Modifier.padding(start = 14.dp, top = 4.dp))
+                if (!loading && runs.isEmpty() && error == null) GlassEmptyState("尚无 AI 打标任务")
                 runs.forEach { run -> key(run.id) {
                     AiGroup {
-                        Column(Modifier.fillMaxWidth().clickable { expanded = if (expanded == run.id) null else run.id }.testTag("ai-run-${run.id}")) {
-                            Text(when (run.mode) { "INCREMENTAL" -> "新增${run.mediaScope.label}打标"; "FULL" -> "全部重新打标"; else -> "历史预览" }, color = colors.text, fontWeight = FontWeight.SemiBold)
-                            Text("${run.mediaScope.label} · ${aiStateLabel(run.state)} · ${run.processed} / ${run.total}", color = colors.secondary, modifier = Modifier.padding(top = 6.dp))
-                            Text(taskTimestamp(run.createdAt), color = colors.secondary, fontSize = 12.sp)
+                        Column(Modifier.fillMaxWidth().clickable { expanded = if (expanded == run.id) null else run.id }.testTag("ai-run-${run.id}"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(when (run.mode) { "INCREMENTAL" -> "新增${run.mediaScope.label}打标"; "FULL" -> "全部重新打标"; else -> "历史预览" }, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                TaskStateBadge(run.state)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${run.mediaScope.label} · ${run.processed} / ${run.total}", color = colors.secondary, fontSize = 12.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                                Text(taskTimestamp(run.createdAt), color = colors.tertiary, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                            }
                         }
                         val progress by animateFloatAsState(if (run.total > 0) (run.processed.toDouble() / run.total).toFloat().coerceIn(0f, 1f) else if (run.state == "SUCCEEDED") 1f else 0f, tween(350), label = "ai-progress")
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().clip(CircleShape), color = colors.accent, trackColor = colors.subtle)
-                        if (run.total == 0L && run.state == "SUCCEEDED") Text("没有需要打标的新${run.mediaScope.label}", color = colors.secondary)
-                        (run.diagnostic?.optString("message") ?: run.error)?.let { Text(it, color = colors.text) }
+                        GlassInlineProgress(progress = { progress })
+                        if (run.total == 0L && run.state == "SUCCEEDED") Text("无待打标的新${run.mediaScope.label}", color = colors.tertiary, fontSize = 12.5.sp)
+                        (run.diagnostic?.optString("message") ?: run.error)?.let { Text(it, color = colors.destructive, fontSize = 13.sp) }
                         if (expanded == run.id) {
-                            if(run.direct) com.yunai.phototube.ui.SettingsNavigationRow("失败明细 · ${run.failed}",{failuresRun=run.id})
-                            Text("缓存 ${run.cached} · 跳过 ${run.skipped} · 冲突 ${run.conflicts}\n模型请求 ${run.attempts} 次 · 每批 ${run.batchSize} 张", color = colors.secondary)
-                            if (!run.direct) Text("旧版预览不能继续或应用，请取消未结束任务后重新发起。", color = colors.secondary)
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassHairlineDivider(startIndent = 0.dp)
+                            if(run.direct) com.yunai.phototube.ui.SettingsNavigationRow("失败明细",{failuresRun=run.id},value="${run.failed}")
+                            Text("缓存 ${run.cached} · 跳过 ${run.skipped} · 冲突 ${run.conflicts} · 请求 ${run.attempts} 次 · 批量 ${run.batchSize}", color = colors.tertiary, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                            if (!run.direct) Text("旧版预览无法继续或应用，请取消后重新发起", color = colors.tertiary, fontSize = 12.5.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (run.direct && run.state in setOf("PENDING", "RUNNING", "PAUSED")) {
                                     val action = if (run.state == "PAUSED") AiTaskAction.RESUME else AiTaskAction.PAUSE
-                                    GlassSettingsAction(if (action == AiTaskAction.RESUME) "继续" else "暂停", { execute { replace(repository.control(run.id, action)) } }, enabled = !busy)
+                                    GlassSecondaryButton(if (action == AiTaskAction.RESUME) "继续" else "暂停", { execute { replace(repository.control(run.id, action)) } }, Modifier.weight(1f), enabled = !busy, height = 38.dp)
                                 }
-                                if (run.active) GlassSettingsAction("取消任务", { execute { replace(repository.control(run.id, AiTaskAction.CANCEL)) } }, enabled = !busy)
-                                if (run.canUndo && run.id !in undone) GlassSettingsAction("撤销标签", { confirmation = AiConfirmation(run) }, enabled = !busy)
+                                if (run.active) GlassSecondaryButton("取消任务", { execute { replace(repository.control(run.id, AiTaskAction.CANCEL)) } }, Modifier.weight(1f), enabled = !busy, height = 38.dp, destructive = true)
+                                if (run.canUndo && run.id !in undone) GlassSecondaryButton("撤销标签", { confirmation = AiConfirmation(run) }, Modifier.weight(1f), enabled = !busy, height = 38.dp, destructive = true)
                             }
-                            if (run.id in undone) Text("已撤销该批次标签", color = colors.secondary)
-                            if (run.active) Text("暂停或取消不会撤销已写入的标签。", color = colors.secondary, fontSize = 12.sp)
+                            if (run.id in undone) Text("已撤销该批次标签", color = colors.tertiary, fontSize = 12.5.sp)
+                            if (run.active) Text("暂停或取消不撤销已写入标签", color = colors.tertiary, fontSize = 12.sp)
                             run.report.forEach { item ->
-                                Text("${item.name} · ${item.count} 张", color = colors.text)
-                                if (item.samples.isNotEmpty()) Text(item.samples.joinToString("、"), color = colors.secondary, fontSize = 12.sp)
+                                Text("${item.name} · ${item.count} 张", color = colors.text, fontSize = 13.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                                if (item.samples.isNotEmpty()) Text(item.samples.joinToString("、"), color = colors.tertiary, fontSize = 12.sp)
                             }
                         }
                     }
                 } }
             }
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp)) {
-                LiquidButton(::close, scene, Modifier.size(48.dp).semantics { contentDescription = "返回相册" }, shape = CircleShape, horizontalPadding = 0.dp, surfaceColor = colors.glass.copy(.4f)) { MediaIcon(MediaSymbol.BACK, colors.text) }
+            val glassTint = if (LocalDarkTheme.current) Color(0xFF14161D).copy(alpha = 0.34f) else Color(0xFFF6F7FA).copy(alpha = 0.64f)
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                LiquidButton(::close, scene, Modifier.size(42.dp).semantics { contentDescription = "返回相册" }, shape = CircleShape, horizontalPadding = 0.dp, minHeight = 42.dp, small = true, surfaceColor = glassTint) { MediaIcon(MediaSymbol.BACK, colors.text) }
+                ManagementIconButton(Icons.Rounded.Refresh, "刷新", scene, { error = null; refresh++ }, enabled = !busy && !loading)
             }
         }
         confirmation?.let { request ->
@@ -196,12 +209,14 @@ internal fun AlbumAiScreen(server: PhotoTubeServer, album: RemoteAlbum, onChange
 
 @Composable
 private fun AiGroup(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(AppTheme.colors.group)
-        .animateContentSize(spring(1f, 420f)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(AppTheme.colors.group)
+        .border(0.5.dp, AppTheme.colors.cardBorderBrush(), shape)
+        .animateContentSize(spring(1f, 420f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
 }
 internal fun aiStateLabel(state: String) = when (state) {
     "PENDING" -> "等待中"; "RUNNING" -> "进行中"; "PAUSED" -> "已暂停"
-    "SUCCEEDED" -> "已完成"; "FAILED" -> "失败"; "CANCELLED" -> "已取消"; else -> state
+    "SUCCEEDED" -> "已完成"; "FAILED" -> "失败"; "CANCELLED" -> "已取消"; "INTERRUPTED" -> "已中断"; else -> state
 }
 
 internal fun taskTimestamp(value: String): String = runCatching {
