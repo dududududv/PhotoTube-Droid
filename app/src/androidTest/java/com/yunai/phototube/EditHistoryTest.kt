@@ -78,7 +78,7 @@ class EditHistoryTest {
         rule.onNodeWithText("恢复原图").performClick();rule.onNodeWithTag("glass-confirmation").assertIsDisplayed();rule.onNodeWithText("确认恢复").performClick()
         rule.waitUntil(10000) {changed==2}
         Assert.assertNull(source.detail!!.optJSONObject("activeEdit"))
-        rule.onNodeWithText("正在显示原图").assertIsDisplayed().assertHasNoClickAction()
+        rule.onNodeWithText("当前显示原图").assertIsDisplayed().assertHasNoClickAction()
         val bodies=requests.filter {it.method=="PATCH"}.map {JSONObject(it.body.readUtf8())}
         Assert.assertEquals(listOf("v1","v3","v2"),bodies.map {it.getString("expectedActiveEditVersionId")})
         Assert.assertTrue(bodies.last().isNull("targetEditVersionId"))

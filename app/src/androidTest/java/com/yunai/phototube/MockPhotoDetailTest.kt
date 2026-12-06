@@ -60,7 +60,7 @@ class MockPhotoDetailTest : LocalFixtureAppTest() {
         rule.onNodeWithText("照片信息").assertDoesNotExist()
         rule.onNodeWithContentDescription("关闭信息面板").assertDoesNotExist()
         screenshot("panel-info")
-        rule.onNodeWithText("编辑标签").performClick()
+        rule.onNodeWithText("标签").performClick()
         rule.onNodeWithTag("photo-tags-panel").assertIsDisplayed()
         rule.onNodeWithTag("detail-actions").assertDoesNotExist()
         rule.onNodeWithContentDescription("删除").assertDoesNotExist()
@@ -100,7 +100,7 @@ class MockPhotoDetailTest : LocalFixtureAppTest() {
             val toolbarTop = rule.onNodeWithTag("detail-actions").fetchSemanticsNode().boundsInRoot.top
             org.junit.Assert.assertTrue("Path must scroll clear of the floating toolbar", pathBottom <= toolbarTop)
             screenshot("landscape-scrolled")
-            rule.onNodeWithText("编辑标签").performScrollTo().performClick()
+            rule.onNodeWithText("标签").performScrollTo().performClick()
             rule.onNodeWithTag("detail-tag-search").assertIsDisplayed()
             rule.onNodeWithTag("detail-actions").assertDoesNotExist()
             screenshot("landscape-tags")

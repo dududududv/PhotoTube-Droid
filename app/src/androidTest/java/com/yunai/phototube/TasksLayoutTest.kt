@@ -55,7 +55,7 @@ class TasksLayoutTest : RemoteAppTest() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             rule.onNodeWithContentDescription("相册标签").performClick()
             rule.onNodeWithContentDescription("设置").performClick()
-            rule.onNodeWithText("液态玻璃").performClick()
+            rule.onNodeWithText("外观").performClick()
             rule.onNodeWithTag("theme-mode-${mode.name}").performScrollTo().performClick()
             rule.waitUntil(10000) { rule.onAllNodes(hasTestTag("theme-mode-${mode.name}") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("返回设置").performClick()

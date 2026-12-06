@@ -34,7 +34,7 @@ class TrashRouteRestoreTest : RemoteAppTest() {
     @Test fun auditAllTrashConfirmationWithoutWriting() {
         rule.onNodeWithContentDescription("相册标签").performClick(); waitTag("album-restore-album")
         rule.onNodeWithText("回收站").performClick(); waitTag("trash-trash-0")
-        rule.onNodeWithText("清理全部回收站记录…").performScrollTo().performClick()
+        rule.onNodeWithText("清理全部…").performScrollTo().performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("本次已收集 130 项").fetchSemanticsNodes().isNotEmpty() }
         captureAudit("trash-all-ready")
         rule.onNodeWithText("清除这 130 项记录").performScrollTo().performClick()

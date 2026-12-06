@@ -83,9 +83,9 @@ class BackendParityTest {
         dispatch {request -> if(request.requestUrl!!.queryParameter("page")=="2") fail("INVALID_SNAPSHOT",400) else json(feed())}
         rule.setContent {PhotoTubeTheme {TasksScreen(server,{})}}
         waitText("人物提取 · 测试相册");capture("tasks")
-        rule.onNodeWithTag("task-list").performScrollToNode(hasText("下一页"));rule.onNodeWithText("下一页").performClick()
-        waitText("分页已失效，刷新列表");assertEquals("opaque+/=",requests.last().requestUrl!!.queryParameter("snapshot"));assertEquals(2,requests.size)
-        rule.onNodeWithTag("task-list").performScrollToNode(hasText("分页已失效，刷新列表"));rule.onNodeWithText("分页已失效，刷新列表").performClick()
+        rule.onNodeWithTag("task-list").performScrollToNode(hasContentDescription("下一页"));rule.onNodeWithContentDescription("下一页").performClick()
+        waitText("刷新列表");assertEquals("opaque+/=",requests.last().requestUrl!!.queryParameter("snapshot"));assertEquals(2,requests.size)
+        rule.onNodeWithTag("task-list").performScrollToNode(hasText("刷新列表"));rule.onNodeWithText("刷新列表").performClick()
         rule.waitUntil(10000) {requests.size==3};assertNull(requests.last().requestUrl!!.queryParameter("snapshot"));assertEquals("1",requests.last().requestUrl!!.queryParameter("page"))
         rule.onNodeWithTag("task-list").performScrollToNode(hasText("全部任务"));rule.onNodeWithText("全部任务").performClick()
         waitText("人物");rule.onNodeWithText("人物",substring=false).performClick()
@@ -149,7 +149,7 @@ class BackendParityTest {
         val attempts=CopyOnWriteArrayList<String>()
         dispatch {request ->attempts+=request.body.clone().readUtf8();if(attempts.size==1) fail("UNCERTAIN",500) else json("""{"metadataTasks":0,"thumbnailTasks":0,"parentJobId":null}""")}
         rule.setContent {PhotoTubeTheme {RetryFailedScreen(AlbumRepository(server),album(),{})}}
-        click("重试失败任务");waitText("UNCERTAIN");click("重试本次请求");waitText("当前没有需要重试")
+        click("重试失败任务");waitText("UNCERTAIN");click("重试本次请求");waitText("当前无失败任务")
         assertEquals(attempts[0],attempts[1]);click("再次检查并重试");rule.waitUntil(10000) {attempts.size==3};assertNotEquals(attempts[1],attempts[2])
     }
     @Test fun aiWhitelistUsesWholeNamesAndKeepsSuccessfulLabelsWhenPreviewOmitted()=runBlocking {
@@ -164,7 +164,7 @@ class BackendParityTest {
     @Test fun failureCoverageCannotFabricateAssetLink() {
         dispatch {json("""{"coverage":"PARTIAL","items":[{"id":"failure","assetId":null,"createdAt":"$date","diagnostic":{"stage":"AI_REQUEST","code":"PROVIDER_UNAVAILABLE","message":"供应商不可用"}}],"nextCursor":null}""")}
         rule.setContent {PhotoTubeTheme {AiFailuresScreen(server,"run",{})}}
-        waitText("仅有升级后的部分记录");rule.onNodeWithText("查看文件").assertDoesNotExist();rule.onNodeWithText("该文件当前不可查看").assertExists()
+        waitText("仅含升级后部分记录");rule.onNodeWithText("查看文件").assertDoesNotExist();rule.onNodeWithText("该文件当前不可查看").assertExists()
     }
     @Test fun peopleLibraryReadsServerPageAndRefreshesAfterSearchWithoutWrites() {
         dispatch {request ->json(JSONObject().put("items",JSONArray(listOf(person("p1","林晓"),person("p2","周远"),person("p3","陈晨"))))

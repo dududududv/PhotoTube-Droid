@@ -83,7 +83,7 @@ class RemoteNavigationUiTest : RemoteAppTest() {
     @Test fun glassSliderThumbTracksExternalValueDragAndReset() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithText("恢复默认玻璃效果").performScrollTo().performClick()
         val slider = rule.onNodeWithTag("appearance-opacity").performScrollTo()
         val thumb = rule.onNode(hasTestTag("liquid-slider-thumb") and hasAnyAncestor(hasTestTag("appearance-opacity")), useUnmergedTree = true)
@@ -104,7 +104,7 @@ class RemoteNavigationUiTest : RemoteAppTest() {
         rule.onNode(isToggleable()).assertIsOff()
         rule.onNodeWithText("恢复默认玻璃效果").performScrollTo().performClick()
         rule.onNodeWithContentDescription("返回设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(.4f, .1f.. .7f)))
         capture("glass-settings")
     }
@@ -113,7 +113,7 @@ class RemoteNavigationUiTest : RemoteAppTest() {
     @Test fun darkFilterRetainsReadableActionsAndCascade() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-DARK").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodes(hasTestTag("theme-mode-DARK") and isSelected()).fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithContentDescription("返回设置").performClick()

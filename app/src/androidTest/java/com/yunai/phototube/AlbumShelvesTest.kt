@@ -19,7 +19,7 @@ class AlbumShelvesTest : LocalFixtureAppTest() {
     }
     @Test fun shelvesNavigationAndToolbar() {
         rule.onNodeWithContentDescription("相册标签").performClick();waitTag("album-mock-album")
-        rule.onNodeWithText("我的相册").assertIsDisplayed()
+        rule.onNodeWithTag("album-mock-album").assertIsDisplayed()
         rule.onNodeWithText("更多工具").assertDoesNotExist()
         rule.onNodeWithText("文件夹").assertDoesNotExist()
         rule.onNodeWithText("智能相册").assertDoesNotExist()
@@ -62,15 +62,15 @@ class AlbumShelvesTest : LocalFixtureAppTest() {
         rule.waitUntil(10000) {rule.onAllNodesWithText("名称").fetchSemanticsNodes().isEmpty()}
         rule.onNodeWithContentDescription("设置").performClick()
         rule.onNodeWithTag("settings-screen").assertExists()
-        rule.onNodeWithTag("settings-list").performScrollToNode(hasText("液态玻璃"))
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithTag("settings-list").performScrollToNode(hasText("外观"))
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-DARK").performScrollTo().performClick()
         rule.onNodeWithContentDescription("返回设置").performClick()
         rule.onNodeWithContentDescription("返回相册").performClick()
         shot("album-shelves-dark")
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithTag("settings-list").performScrollToNode(hasText("液态玻璃"))
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithTag("settings-list").performScrollToNode(hasText("外观"))
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-LIGHT").performScrollTo().performClick()
         rule.onNodeWithContentDescription("返回设置").performClick()
         rule.onNodeWithContentDescription("返回相册").performClick()
@@ -83,7 +83,7 @@ class AlbumShelvesTest : LocalFixtureAppTest() {
         rule.onNodeWithText("任务中心").assertIsDisplayed()
         rule.onNodeWithContentDescription("返回相册").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("settings-screen").fetchSemanticsNodes().isEmpty()}
-        rule.onNodeWithText("我的相册").assertIsDisplayed()
+        rule.onNodeWithTag("album-mock-album").assertIsDisplayed()
         rule.onNodeWithText("更多工具").assertDoesNotExist()
     }
 }

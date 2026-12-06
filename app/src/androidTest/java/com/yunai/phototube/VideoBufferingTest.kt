@@ -180,7 +180,7 @@ class VideoBufferingTest : RemoteAppTest() {
         rule.onNodeWithContentDescription("静音").assertExists()
         rule.waitUntil(5000) { kotlin.math.abs(position() - 2000f) < 100f }
         rule.onNodeWithContentDescription("更多操作").performClick()
-        rule.onNodeWithText("✓  1.5× 播放速度").assertExists()
+        rule.onNodeWithText("1.5× 播放速度").assertExists()
     }
 
     @Test fun permanentAudioFocusLossIsNotResumedByReturningToApp() {

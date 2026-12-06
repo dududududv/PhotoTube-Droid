@@ -13,7 +13,7 @@ class NavigationPaletteTest : RemoteAppTest() {
             for (accent in ThemeAccent.entries) {
                 rule.onNodeWithContentDescription("相册标签").performClick()
                 rule.onNodeWithContentDescription("设置").performClick()
-                rule.onNodeWithText("液态玻璃").performClick()
+                rule.onNodeWithText("外观").performClick()
                 rule.onNodeWithText("恢复默认玻璃效果").performScrollTo().performClick()
                 rule.onNodeWithTag("theme-mode-${mode.name}").performScrollTo().performClick().assertIsSelected()
                 rule.onNodeWithTag("theme-accent-${accent.name}").performScrollTo().performClick().assertIsSelected()

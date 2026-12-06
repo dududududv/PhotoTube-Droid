@@ -25,7 +25,7 @@ class UiRepairNavigationTest : RemoteAppTest() {
         rule.onNodeWithContentDescription("更多操作").performClick()
         rule.onNodeWithText("编辑历史与原图").assertDoesNotExist()
         rule.onNodeWithText("查看信息").performClick()
-        rule.onNodeWithText("编辑标签").assertIsDisplayed()
+        rule.onNodeWithText("标签").assertIsDisplayed()
         androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack()
         rule.onNodeWithTag("media-viewer").assertIsDisplayed()
         rule.onNodeWithContentDescription("关闭照片").performClick()

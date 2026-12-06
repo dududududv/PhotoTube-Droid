@@ -100,9 +100,9 @@ class PhotoEditorTest {
         androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(
             java.io.File(context.getExternalFilesDir(null),"editor-preview.png"))
         rule.onNodeWithText("保存新版本").performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithText("重新载入当前版本（重置草稿）").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(10000) {rule.onAllNodesWithText("重新载入当前版本").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("水平镜像").assertIsSelected();rule.onNodeWithText("保存新版本").assertIsNotEnabled();Assert.assertEquals(0,saved)
-        rule.onNodeWithText("重新载入当前版本（重置草稿）").performClick()
+        rule.onNodeWithText("重新载入当前版本").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("crop-canvas").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("水平镜像").assertIsNotSelected()
         rule.onNodeWithText("旋转 90°").performClick();rule.onNodeWithText("保存新版本").performClick()

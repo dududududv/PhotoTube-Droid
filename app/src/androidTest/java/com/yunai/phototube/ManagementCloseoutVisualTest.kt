@@ -42,7 +42,7 @@ class ManagementCloseoutVisualTest : RemoteAppTest() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             rule.onNodeWithContentDescription("相册标签").performClick(); waitTag("album-restore-album")
             rule.onNodeWithContentDescription("设置").performClick()
-            rule.onNodeWithText("液态玻璃").performClick()
+            rule.onNodeWithText("外观").performClick()
             rule.onNodeWithTag("theme-mode-${mode.name}").performScrollTo().performClick()
             rule.onNodeWithContentDescription("返回设置").performClick()
             rule.onNodeWithText("服务状态与 AI 配置").performScrollTo().performClick()

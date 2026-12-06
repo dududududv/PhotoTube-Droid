@@ -39,7 +39,7 @@ class UnusedTagsTest : RemoteAppTest() {
             previewFailure = true
             rule.onNodeWithContentDescription("相册标签").performClick()
             rule.onNodeWithContentDescription("设置").performClick()
-            rule.onNodeWithText("液态玻璃").performClick()
+            rule.onNodeWithText("外观").performClick()
             rule.onNodeWithTag("theme-mode-$mode").performScrollTo().performClick()
             rule.onNodeWithContentDescription("返回设置").performClick()
             rule.onNodeWithContentDescription("返回相册").performClick()
@@ -47,7 +47,7 @@ class UnusedTagsTest : RemoteAppTest() {
             rule.onNodeWithText("清理未使用标签").performScrollTo().performClick()
             rule.waitUntil(10000) {rule.onAllNodesWithText("合成候选暂不可用，请重试。").fetchSemanticsNodes().isNotEmpty()}
             rule.onNodeWithText("重试当前页").assertIsDisplayed().assertIsEnabled()
-            listOf("刷新候选","取消选择","清理已选 0 个").forEach {rule.onNodeWithText(it).assertDoesNotExist()}
+            listOf("刷新候选","取消选择","清理 0 个").forEach {rule.onNodeWithText(it).assertDoesNotExist()}
             captureAudit("unused-error-${mode.lowercase()}")
             previewFailure = false
             rule.onNodeWithText("重试当前页").performClick(); waitTag("unused-tag-11")
@@ -57,7 +57,7 @@ class UnusedTagsTest : RemoteAppTest() {
             rule.onNodeWithText("下一页").performScrollTo().performClick(); waitTag("unused-tag-12")
             rule.onNodeWithTag("unused-tag-12").performScrollTo().performClick()
             captureAudit("unused-selection-${mode.lowercase()}")
-            rule.onNodeWithText("清理已选 2 个").performScrollTo().performClick()
+            rule.onNodeWithText("清理 2 个").performScrollTo().performClick()
             rule.onNodeWithText("清理 2 个标签？").assertIsDisplayed()
             captureAudit("unused-confirm-${mode.lowercase()}")
             rule.onNodeWithText("取消",substring=false).performClick()
@@ -75,7 +75,7 @@ class UnusedTagsTest : RemoteAppTest() {
         rule.onNodeWithText("下一页").performScrollTo().performClick(); waitTag("unused-tag-12")
         rule.onNodeWithTag("unused-tag-12").performScrollTo().performClick()
         captureAudit("unused-selected")
-        rule.onNodeWithText("清理已选 2 个").performScrollTo().performClick()
+        rule.onNodeWithText("清理 2 个").performScrollTo().performClick()
         rule.onNodeWithText("清理 2 个标签？").assertIsDisplayed()
         captureAudit("unused-confirm")
         rule.onNodeWithText("取消", substring = false).performClick()
@@ -95,11 +95,11 @@ class UnusedTagsTest : RemoteAppTest() {
         rule.onNodeWithText("下一页").performScrollTo().performClick(); waitTag("unused-tag-12")
         rule.onNodeWithTag("unused-tag-12").performScrollTo().performClick()
         rule.activityRule.scenario.recreate(); waitTag("unused-tag-12")
-        rule.onNodeWithText("清理已选 2 个").performScrollTo().performClick()
+        rule.onNodeWithText("清理 2 个").performScrollTo().performClick()
         assertTrue(writes.isEmpty())
         rule.onNodeWithText("取消", substring = false).performClick()
         assertTrue(writes.isEmpty())
-        rule.onNodeWithText("清理已选 2 个").performClick()
+        rule.onNodeWithText("清理 2 个").performClick()
         rule.onNodeWithText("确认清理").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("已清理 1 个 · 跳过 1 个").fetchSemanticsNodes().isNotEmpty() }
         val rows = writes.single().getJSONArray("tags")
@@ -116,16 +116,16 @@ class UnusedTagsTest : RemoteAppTest() {
     @Test fun uncertainResultSurvivesRecreationWithoutAutomaticRetry() {
         reject = true; open()
         rule.onNodeWithTag("unused-tag-11").performScrollTo().performClick()
-        rule.onNodeWithText("清理已选 1 个").performScrollTo().performClick()
+        rule.onNodeWithText("清理 1 个").performScrollTo().performClick()
         rule.onNodeWithText("确认清理").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("清理未确认").fetchSemanticsNodes().isNotEmpty() }
         rule.activityRule.scenario.recreate(); waitTag("unused-tag-11")
         rule.onNodeWithTag("unused-tag-11").assertIsNotEnabled()
-        rule.onNodeWithText("清理已选 1 个").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("清理 1 个").performScrollTo().assertIsNotEnabled()
         assertEquals(1, writes.size)
         rule.onNodeWithText("刷新候选").performClick()
-        rule.waitUntil(10000) { rule.onAllNodesWithText("清理已选 1 个").fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithText("清理已选 0 个").assertDoesNotExist()
+        rule.waitUntil(10000) { rule.onAllNodesWithText("清理 1 个").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("清理 0 个").assertDoesNotExist()
         rule.onNodeWithTag("unused-tag-11").assertIsEnabled()
         assertEquals(1, writes.size)
     }

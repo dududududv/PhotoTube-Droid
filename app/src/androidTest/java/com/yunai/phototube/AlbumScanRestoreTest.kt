@@ -46,7 +46,7 @@ class AlbumScanRestoreTest : RemoteAppTest() {
     }
     @Test fun startedScanAndHistoricalDetailRestoreWithoutStartingAgain() {
         album(); menu("手动扫描文件夹")
-        rule.onNodeWithText("强制重新扫描").performClick()
+        rule.onNodeWithText("强制重扫").performClick()
         rule.onNodeWithText("开始扫描").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("旅行 · 扫描中").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("FULL",submittedMode)

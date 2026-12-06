@@ -36,8 +36,8 @@ class PhotoTagsRestoreTest : RemoteAppTest() {
     private fun openTags() {
         rule.onNodeWithTag("asset-restore-0").performClick(); waitTag("media-viewer")
         rule.onNodeWithContentDescription("照片与视频信息").performClick()
-        rule.waitUntil(10000) { rule.onAllNodesWithText("编辑标签").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("编辑标签").performClick()
+        rule.waitUntil(10000) { rule.onAllNodesWithText("标签").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("标签").performClick()
         waitTag("remove-photo-tag-7")
     }
     @Test fun tagPickerRestoresAndCancellingDoesNotAttachTag() {
@@ -47,7 +47,7 @@ class PhotoTagsRestoreTest : RemoteAppTest() {
         waitTag("pick-tag-8")
         rule.onNodeWithContentDescription("返回照片信息").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("pick-tag-8").fetchSemanticsNodes().isEmpty()}
-        rule.onNodeWithText("编辑标签").assertExists()
+        rule.onNodeWithText("标签").assertExists()
         assertEquals(0, mutations.get())
     }
     @Test fun committedRemovalWithFailedRefreshStaysReadOnlyUntilReload() {

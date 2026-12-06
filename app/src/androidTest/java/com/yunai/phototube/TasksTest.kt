@@ -66,7 +66,7 @@ class TasksTest {
             override fun dispatch(request:RecordedRequest):MockResponse = json(taskFeedFixture(page().getJSONArray("items")))
         }
         rule.setContent {PhotoTubeTheme {TasksScreen(server,{})}}
-        rule.waitUntil(10000) {rule.onAllNodesWithText("视频 · 已取消").fetchSemanticsNodes().isNotEmpty()}
-        rule.onNodeWithText("视频 · 已取消").assertExists();rule.onNodeWithText("下一页").assertDoesNotExist()
+        rule.waitUntil(10000) {rule.onAllNodesWithText("已取消").fetchSemanticsNodes().isNotEmpty()}
+        rule.onNodeWithText("视频").assertExists();rule.onNodeWithText("已取消").assertExists();rule.onNodeWithContentDescription("下一页").assertDoesNotExist()
     }
 }

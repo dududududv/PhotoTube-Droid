@@ -10,7 +10,7 @@ class PhotoWallDensityTest : RemoteAppTest() {
     @Test fun headingScrollsWithWallWhileFilterStaysAnchored() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-LIGHT").performScrollTo().performClick()
         rule.onNodeWithTag("theme-accent-BLUE").performScrollTo().performClick()
         rule.onNodeWithText("恢复默认玻璃效果").performScrollTo().performClick()

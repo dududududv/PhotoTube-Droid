@@ -1,41 +1,39 @@
 # PhotoTube-Droid
 
-原生 Android / Jetpack Compose 相册，使用 AndroidLiquidGlass 本地源码实现玻璃控件、胶囊导航和手势动效。
+原生 Android / Jetpack Compose 相册客户端，基于 Android 16+（`minSdk = 36`）AGSL `RuntimeShader` 与本地 `AndroidLiquidGlass` 源码实现液态玻璃光学控件、水滴胶囊导航与双主题视觉系统。
 
-## 当前开发边界
+## 服务器连接与安全
 
-**仅限本地 Mock。** 应用使用进程内 `LocalMockData` 与随包示例媒体；禁止访问 NAS、真实服务、私有媒体及旧账号会话。请求层拒绝外部来源，测试只允许显式注入的本地隔离夹具。具体约束见 [AGENTS.md](AGENTS.md) 与 [本地 Mock 说明](docs/development/local-mock-only.md)。旧文档中的真实服务地址和操作说明均不再适用，不得执行。
+- 支持用户在 Debug 与 Release 中输入并持久化自定义 HTTP/HTTPS 服务器地址，不内置硬编码默认端点。
+- 会话 Cookie 使用 AES-GCM 加密并严格限定在所选 `scheme/host/port` 精确来源；保留跨源与重定向防护，私密空间采用独立 `privateFork()` 会话与 `FLAG_SECURE` 窗口保护。
 
-## 当前界面
+## 界面与视觉特性
 
-- 图库：按月展示照片与视频，筛选、搜索、选择和批量操作。
-- 相册：首页展示相册封面与图内标题，加号与设置共用玻璃胶囊；不按“文件夹 / 智能相册”添加首页分类。
-- 资料库管理入口位于相册右上角设置中。
-- 详情：图片缩放、连续浏览、视频横向 seek、封面展开与返回过渡。
-- 底部图库/相册胶囊与搜索按钮随纵向滚动收缩。
-- 外观：系统/浅色/深色、主题色及玻璃参数，通过全局语义主题统一注入。
+- **液态玻璃光学引擎（`:liquid-ui`）**：球面凸透镜折射、色散、重力倾斜动态高光（`GlassTiltSensor`）、焦散按压形变、2D 水滴胶囊底栏（`LiquidBottomTabs`）与平滑滚动收缩/分离动效（`LiquidBrowseDock`）。
+- **双主题与主题色**：支持跟随系统 / 浅色（Apple Photos 亮感） / 深色（纯 OLED `#07080C` 画布与 `#141416` 顶边微光卡片），内置 6 组高饱和主题色，提供 **晶透 / 磨砂** 预设与默认折叠的高级光学微调。
+- **图库与相册**：紧凑按月瀑布流（`2.5dp` 间距、`tnum` 视频时长胶囊、骨架屏加载）、共享封面过渡动画、批量选择、组合筛选与底部玻璃搜索栏。
+- **查看器与详情**：图片缩放、Live Photo 标记、视频手势 seek、底部胶片预览条、倍速菜单与 OLED 信息/EXIF/标签/人物面板。
+- **资料库与服务管理**：3 列圆形人物网格、3 列回收站网格、私密空间、回忆与精选、标签库与规则扫描、文件夹浏览、重复照片、任务中心、AI 供应商/提示词/抽样调试、XMP 导出、无损裁切编辑与系统诊断。
 
-数据访问与管理模块保留已有代码，但当前运行和验证均受 Mock 边界限制。代码存在不表示对应真实服务流程已通过验收；产品功能范围以用户当前确认内容为准。
+## Agent 验证边界
+
+开发与自动化验证严格遵循 [AGENTS.md](AGENTS.md)：
+- Agent 仅允许使用合成夹具、隔离 `MockWebServer` 及用户授权的本地 `http://127.0.0.1:18474/api/v1`（生成测试媒体），禁止访问 NAS、其他局域网/生产服务、真机或旧私有会话。
+- 仅授权 `emulator-5560`（`PhotoTube_Mock_Audit`），不得连接其他模拟器或真机；截图、录屏、日志与 APK 不纳入 Git。
 
 ## 本地构建与验证
 
-依赖已缓存时可离线编译：
+依赖已缓存时可离线执行完整编译与单元测试：
 
 ```sh
-JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew --offline :app:assembleDebug :app:assembleDebugAndroidTest
+JAVA_HOME='/Applications/Android Studio.app/Contents/jbr/Contents/Home' ./gradlew --offline :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:compileReleaseKotlin
 ```
-
-目前只授权 `emulator-5560`（`PhotoTube_Mock_Audit`）。不得连接其他模拟器或真机，也不得启动可恢复真实账号会话的旧安装应用。构建产物仅用于授权模拟器验证，用户未要求时不交付 APK。
-
-最近验证覆盖相册入口、详情返回、新建草稿、搜索位置恢复、深浅色及设置管理导航；尚未对全部历史 UI 用例重新回归。截图、录屏和测试日志保留本地，不纳入 Git。
 
 ## 源码结构
 
-- `app/src/main/java/com/yunai/phototube/ui/`：主界面、查看器、管理界面、全局主题。
-- `app/src/main/java/com/yunai/phototube/data/`：数据模型、Repository、本地 Mock 与请求边界。
-- `app/src/test/`、`app/src/androidTest/`：单元测试、合成夹具与隔离 UI 测试。
-- `libraries/liquid-ui/`：基于上游 demo 的玻璃控件。
+- `app/src/main/java/com/yunai/phototube/ui/`：主界面、液态玻璃共享控件、媒体查看器、远程管理页与双主题系统。
+- `app/src/main/java/com/yunai/phototube/data/`：数据模型、Repository、加密 Cookie 存储与精确来源请求守卫。
+- `app/src/test/`、`app/src/androidTest/`：单元测试、合成夹具与隔离 UI 回归测试。
+- `libraries/liquid-ui/`：AGSL 液态玻璃光学引擎与物理动效控件库。
 - `libraries/backdrop/`：Android 构建适配。
-- `third_party/AndroidLiquidGlass/`：上游源码快照，保留 Apache-2.0 许可证。
-
-后续每完成一块可验证改动，及时提交并推送；不使用强制推送覆盖远端。
+- `third_party/AndroidLiquidGlass/`：上游源码快照（保留 Apache-2.0 许可证）。

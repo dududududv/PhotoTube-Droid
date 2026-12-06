@@ -120,7 +120,7 @@ class ConfigurationRestoreTest : RemoteAppTest() {
         rule.onNodeWithTag("directory-test-library:旅行").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithTag("browse-directory-photos").fetchSemanticsNodes().isNotEmpty() }
         rule.activityRule.scenario.recreate()
-        rule.onNodeWithText("没有子目录，可查看本目录的照片与视频。").assertExists()
+        rule.onNodeWithText("没有子目录").assertExists()
         capture("directory")
         rule.onNodeWithTag("browse-directory-photos").performClick()
         waitTag("asset-restore-0")

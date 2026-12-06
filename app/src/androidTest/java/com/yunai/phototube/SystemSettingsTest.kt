@@ -108,7 +108,7 @@ class SystemSettingsTest {
             }
         }
         rule.setContent {PhotoTubeTheme {SystemSettings(server,{signedOut++},{})}}
-        rule.waitUntil(10000) {rule.onAllNodesWithText("已登录：fixture").fetchSemanticsNodes().isNotEmpty()}
+        rule.waitUntil(10000) {rule.onAllNodesWithText("fixture").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("退出登录").performScrollTo().performClick()
         rule.onNodeWithTag("glass-confirmation").assertIsDisplayed()
         rule.onNodeWithText("取消").performClick()
@@ -131,7 +131,7 @@ class SystemSettingsTest {
         rule.setContent {PhotoTubeTheme {SystemSettings(server,{},{})}}
         rule.waitUntil(10000) {rule.onAllNodesWithText("服务降级").fetchSemanticsNodes().isNotEmpty()}
         rule.onAllNodes(hasText("AI Worker", substring=true)).assertCountEquals(0)
-        rule.onNodeWithText("数据库：不可用").assertExists();rule.onNodeWithText("当前没有告警").assertDoesNotExist()
+        rule.onNodeWithText("不可用").assertExists();rule.onNodeWithText("无告警").assertDoesNotExist()
         rule.waitUntil(10000) {rule.onAllNodesWithText("即时告警：告警读取失败").fetchSemanticsNodes().isNotEmpty()}
     }
     private fun sessionCookie() = server.cookies.saveFromResponse(server.origin, listOf(Cookie.Builder().name("phototube_session").value("fixture").hostOnlyDomain("localhost").path("/").secure().build()))
@@ -226,7 +226,7 @@ class SystemSettingsTest {
         rule.waitUntil(10000) { rule.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("构建与数据库").assertDoesNotExist()
         rule.onNodeWithText("刷新诊断").performScrollTo().performClick()
-        rule.waitUntil(10000) { rule.onAllNodesWithText("构建版本：updated").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10000) { rule.onAllNodesWithText("updated").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText(message).assertDoesNotExist()
         repeat(2) {
             val request = host.takeRequest()

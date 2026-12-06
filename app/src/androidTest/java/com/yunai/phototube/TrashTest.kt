@@ -65,7 +65,7 @@ class TrashTest {
         val screenshot=java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null),"trash-preview.png")
         androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).takeScreenshot(screenshot)
         rule.onNodeWithText("清除记录").performClick()
-        rule.onNodeWithText("这些 PhotoTube 记录和派生缓存将无法恢复。NAS 原文件不会删除；以后扫描相同目录时，文件可能重新入库。").assertExists()
+        rule.onNodeWithText("不删原文件，记录与缓存不可恢复。").assertExists()
         Assert.assertEquals(0,writes.get())
         rule.onNodeWithText("取消").performClick();Assert.assertEquals(0,writes.get())
         rule.onNodeWithText("清除记录").performClick();rule.onNodeWithText("确认清除记录").performClick()

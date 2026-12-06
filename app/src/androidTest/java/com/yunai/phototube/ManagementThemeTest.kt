@@ -48,7 +48,7 @@ class ManagementThemeTest : RemoteAppTest() {
         rule.onNodeWithText("回收站").performClick()
         rule.waitUntil(10000) { rule.onAllNodesWithText("回收站是空的").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("回收站是空的").assertIsDisplayed()
-        for (label in listOf("选择 0 项", "恢复 0 项", "清除记录", "清理全部回收站记录…")) {
+        for (label in listOf("选择 0 项", "恢复 0 项", "清除记录", "清理全部…")) {
             rule.onNodeWithText(label, substring = false).assertDoesNotExist()
         }
         rule.onNodeWithContentDescription("刷新").assertIsDisplayed().assertIsEnabled().performClick()
@@ -60,7 +60,7 @@ class ManagementThemeTest : RemoteAppTest() {
         for (mode in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
             rule.onNodeWithContentDescription("相册标签").performClick()
             rule.onNodeWithContentDescription("设置").performClick()
-            rule.onNodeWithText("液态玻璃").performClick()
+            rule.onNodeWithText("外观").performClick()
             rule.onNodeWithTag("theme-mode-${mode.name}").performScrollTo().performClick()
             rule.waitUntil(10000) { rule.onAllNodes(hasTestTag("theme-mode-${mode.name}") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithContentDescription("返回设置").performClick()

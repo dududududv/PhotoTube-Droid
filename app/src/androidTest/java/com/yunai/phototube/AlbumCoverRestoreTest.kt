@@ -56,7 +56,7 @@ class AlbumCoverRestoreTest : RemoteAppTest() {
     @Test fun darkPreviewSupportsDragCancelAndCenterWithoutWriting() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-DARK").performScrollTo().performClick()
         rule.onNodeWithContentDescription("返回设置").performClick()
         rule.onNodeWithContentDescription("返回相册").performClick()
@@ -87,7 +87,7 @@ class AlbumCoverRestoreTest : RemoteAppTest() {
         for(mode in listOf("LIGHT","DARK")) {
             rule.onNodeWithContentDescription("相册标签").performClick()
             rule.onNodeWithContentDescription("设置").performClick()
-            rule.onNodeWithText("液态玻璃").performClick()
+            rule.onNodeWithText("外观").performClick()
             rule.onNodeWithTag("theme-mode-$mode").performScrollTo().performClick()
             rule.onNodeWithContentDescription("返回设置").performClick()
             rule.onNodeWithContentDescription("返回相册").performClick()

@@ -21,7 +21,7 @@ class ThemeTest : RemoteAppTest() {
     private fun appearance() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
     }
     private fun mode(name: String) {
         rule.onNodeWithTag("theme-mode-$name").performScrollTo().performClick()

@@ -180,7 +180,7 @@ class TagDraftRestoreTest : RemoteAppTest() {
         rule.onNodeWithText("选择",substring=false).performScrollTo().performClick()
         rule.waitForIdle()
         rule.activityRule.scenario.recreate()
-        rule.onNodeWithText("选择规则扫描范围").assertExists()
+        rule.onNodeWithText("扫描范围").assertExists()
         rule.onNodeWithText("选择开始日期").assertDoesNotExist()
         rule.onNodeWithText("选择结束日期").performScrollTo().performClick()
         rule.onNodeWithTag("filter-day-$day").performScrollTo().performClick()
@@ -189,7 +189,7 @@ class TagDraftRestoreTest : RemoteAppTest() {
         rule.activityRule.scenario.recreate()
         rule.onNodeWithText("继续核对范围").performScrollTo().assertIsEnabled()
         rule.onAllNodesWithContentDescription("返回").onLast().performClick()
-        rule.waitUntil(10000) {rule.onAllNodesWithText("选择规则扫描范围").fetchSemanticsNodes().isEmpty()}
+        rule.waitUntil(10000) {rule.onAllNodesWithText("扫描范围").fetchSemanticsNodes().isEmpty()}
         rule.onNodeWithText("按范围扫描").performScrollTo().performClick()
         rule.onNodeWithText("继续核对范围").assertIsNotEnabled()
         rule.onNodeWithText("拍摄时间",substring=false).performClick()

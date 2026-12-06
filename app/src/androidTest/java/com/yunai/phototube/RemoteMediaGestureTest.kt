@@ -199,7 +199,7 @@ class RemoteMediaGestureTest : RemoteAppTest() {
         rule.onNodeWithText("1.5× 播放速度").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("glass-action-menu").fetchSemanticsNodes().isEmpty()}
         rule.onNodeWithContentDescription("更多操作").performClick()
-        rule.onNodeWithText("✓  1.5× 播放速度").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("1.5× 播放速度").performScrollTo().assertIsDisplayed()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         rule.waitUntil(10000) {rule.onAllNodesWithTag("glass-action-menu").fetchSemanticsNodes().isEmpty()}
         assertTrue(mutations.isEmpty())

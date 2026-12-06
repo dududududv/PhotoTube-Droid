@@ -12,11 +12,11 @@ class SettingsHeaderTest : RemoteAppTest() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
         for(mode in listOf("LIGHT","DARK")) {
-            rule.onNodeWithText("液态玻璃").performScrollTo().performClick()
+            rule.onNodeWithText("外观").performScrollTo().performClick()
             rule.onNodeWithTag("theme-mode-$mode").performScrollTo().performClick()
             rule.waitUntil(10000) {rule.onAllNodes(hasTestTag("theme-mode-$mode") and isSelected()).fetchSemanticsNodes().isNotEmpty()}
             rule.onNodeWithContentDescription("返回设置").performClick()
-            rule.onNodeWithText("视频预览").performScrollTo()
+            rule.onNodeWithText("PhotoTube").performScrollTo()
             rule.onNodeWithTag("settings-toolbar-title").assertIsDisplayed()
             rule.onNodeWithContentDescription("返回相册").assertIsDisplayed().assertIsEnabled()
             val pixels=rule.onNodeWithTag("settings-toolbar").captureToImage().toPixelMap()

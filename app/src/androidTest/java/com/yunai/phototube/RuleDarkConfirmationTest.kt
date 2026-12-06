@@ -30,7 +30,7 @@ class RuleDarkConfirmationTest : RemoteAppTest() {
     @Test fun darkApplyAndUndoRemainReadableAndCancelWithoutWriting() {
         rule.onNodeWithContentDescription("相册标签").performClick()
         rule.onNodeWithContentDescription("设置").performClick()
-        rule.onNodeWithText("液态玻璃").performClick()
+        rule.onNodeWithText("外观").performClick()
         rule.onNodeWithTag("theme-mode-DARK").performScrollTo().performClick()
         rule.waitUntil(10000) {rule.onAllNodes(hasTestTag("theme-mode-DARK") and isSelected()).fetchSemanticsNodes().isNotEmpty()}
         val server=requireNotNull(wall.server)
