@@ -108,8 +108,9 @@ internal fun BulkAssetsScreen(server:PhotoTubeServer,filters:WallFilters,estimat
     val photoScene=rememberLayerBackdrop()
     val density=LocalDensity.current
     ManagementPage("选择照片",onClose,dismissEnabled=!busy,scrollable=false,showTitle=false, compactHeader=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp<480, horizontalInset=PhotoWallMetrics.horizontalInset, contentTopInset=topInset, showBackButton=false, scaleTransition=false, closeRequested=closeRequested, overlay = { scene ->
-        Box(Modifier.fillMaxWidth().padding(top=topInset,end=PhotoWallMetrics.horizontalInset+56.dp),contentAlignment=Alignment.TopEnd) {
-            Box(Modifier.width(80.dp * density.fontScale.coerceAtLeast(1f))) {
+        val headerPad = (PhotoWallMetrics.headerInset - PhotoWallMetrics.horizontalInset).coerceAtLeast(0.dp)
+        Box(Modifier.fillMaxWidth().padding(top=topInset,end=PhotoWallMetrics.headerInset+52.dp),contentAlignment=Alignment.TopEnd) {
+            Box(Modifier.width(68.dp * density.fontScale.coerceAtLeast(1f))) {
                 GlassSettingsAction("完成",{closeRequested=true},enabled=!busy && !closeRequested,sourceBackdrop=photoScene,
                     modifier=Modifier.testTag("bulk-done"))
             }
@@ -118,7 +119,7 @@ internal fun BulkAssetsScreen(server:PhotoTubeServer,filters:WallFilters,estimat
             var choice by remember {mutableStateOf<Int?>(null)}
             val wasAllMatching=remember {allMatching}
             GlassConfirmation(scene, "选择范围",
-                "全部匹配项包含未加载照片。打开时 $estimate 项；执行时按筛选条件逐批处理，数量可能变化。",
+                "当前约 $estimate 项匹配，执行时按筛选条件逐批处理。",
                 "取消", cancelLabel=null, closeRequested=choice!=null,
                 onConfirm={scopeOpen=false}, onDismiss={scopeOpen=false}, details={enabled ->
                     SettingsNavigationRow(if(wasAllMatching) "改为逐项选择" else "选择全部匹配项", {
@@ -131,10 +132,10 @@ internal fun BulkAssetsScreen(server:PhotoTubeServer,filters:WallFilters,estimat
         }
         confirm?.let { operation ->
             val message = buildList {
-                add(if (allMatching) "范围：当前筛选的全部匹配项，包含未加载的照片。打开页面时共 $estimate 项，执行时逐批求值，不是固定快照。" else "范围：选中的 ${selected.size} 项。")
+                add(if (allMatching) "将按当前筛选逐批处理约 $estimate 项。" else "已选 ${selected.size} 项。")
                 if (allMatching) add(scopeDescription(frozen))
-                if (operation == BulkOperation.TRASH) add("可以在回收站恢复，不会删除原文件。")
-            }.joinToString("\n\n")
+                if (operation == BulkOperation.TRASH) add("移入回收站后可恢复，不删原文件。")
+            }.joinToString("\n")
             GlassConfirmation(scene, "${operation.label}？", message, "确认${operation.label}",
                 destructive = operation == BulkOperation.TRASH, onDismiss = { confirm = null },
                 onConfirm = {
@@ -175,47 +176,49 @@ internal fun BulkAssetsScreen(server:PhotoTubeServer,filters:WallFilters,estimat
           LazyColumn(Modifier.fillMaxSize().layerBackdrop(photoScene).testTag("bulk-grid"),state=gridState,
               contentPadding=PaddingValues(bottom=with(density) {footerHeight.toDp()}+16.dp),
               verticalArrangement=Arrangement.spacedBy(PhotoWallMetrics.gap)) {
+            val headerPad = (PhotoWallMetrics.headerInset - PhotoWallMetrics.horizontalInset).coerceAtLeast(0.dp)
             item(key="heading") {
-                Column {
+                Column(Modifier.padding(horizontal=headerPad).padding(bottom=8.dp)) {
                     PhotoWallHeading(actionLabel="完成",actionVisible=false,actionEnabled=!busy && !closeRequested) {closeRequested=true}
-                    PhotoWallSummary(if(allMatching) "已选择全部匹配项" else "已选 ${selected.size} 项")
-                    if(selected.size==500) Text("已达到单次选择上限，可在更多中更改选择范围",color=colors.secondary)
-                    if(anchorUnavailable) Text("原浏览位置已变化，已保留选择结果",color=colors.secondary,
-                        fontSize=13.sp,modifier=Modifier.padding(bottom=12.dp).testTag("bulk-anchor-unavailable"))
-                    if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    PhotoWallSummary(if(allMatching) "已选全部匹配项" else "已选 ${selected.size} 项")
+                    if(selected.size==500) Text("单次最多 500 项，可在更多中切换全部匹配",color=colors.tertiary,fontSize=12.5.sp)
+                    if(anchorUnavailable) Text("原位置已变化，已保留所选",color=colors.tertiary,
+                        fontSize=12.5.sp,modifier=Modifier.padding(bottom=6.dp).testTag("bulk-anchor-unavailable"))
+                    if(busy) com.yunai.phototube.ui.GlassInlineProgress(Modifier.padding(top=6.dp))
                     if (report != null || failures.isNotEmpty()) {
-                        Column(Modifier.bringIntoViewRequester(resultRequester), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                            report?.let {Text(it,color=colors.text,modifier=Modifier.testTag("bulk-result"))}
-                            if(failures.isNotEmpty()) Text(failures.joinToString("\n"),color=colors.text,modifier=Modifier.fillMaxWidth())
+                        Column(Modifier.padding(top=8.dp).bringIntoViewRequester(resultRequester), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            report?.let {Text(it,color=colors.text,fontSize=13.5.sp,modifier=Modifier.testTag("bulk-result"))}
+                            if(failures.isNotEmpty()) com.yunai.phototube.ui.GlassErrorBanner(failures.joinToString("\n"))
                         }
                     }
                 }
             }
             items(rows,key={it.key}) {row ->
-              if(row is PhotoWallRow.Month) Text("${row.entry.key.replace('-','年')}月 · ${row.entry.count} 项",color=colors.text,fontSize=16.sp,fontWeight=FontWeight.Medium,
-                  modifier=Modifier.padding(top=12.dp,bottom=4.dp).testTag("bulk-month-${row.entry.key}"))
+              if(row is PhotoWallRow.Month) MonthSectionHeader(row.entry.key, row.entry.count, Modifier.padding(horizontal=headerPad).testTag("bulk-month-${row.entry.key}"))
               else if(row is PhotoWallRow.Photos) Row(Modifier.fillMaxWidth().height(row.height.dp),horizontalArrangement=Arrangement.spacedBy(PhotoWallMetrics.gap)) {
                row.photos.forEach {photo -> key(photo.asset.id) {
                 val asset=photo.asset
-                Box(Modifier.width((row.height*photo.ratio).dp).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(colors.subtle)
-                    .semantics {this.selected=allMatching || asset.id in selected}
+                val isSelected = allMatching || asset.id in selected
+                Box(Modifier.width((row.height*photo.ratio).dp).fillMaxHeight().clip(RoundedCornerShape(PhotoWallMetrics.tileCorner)).background(colors.subtle)
+                    .semantics {this.selected=isSelected}
                     .testTag("bulk-asset-${asset.id}").clickable(enabled=!busy && !allMatching && (asset.id in selected || selected.size<500)) {
                         selected=if(asset.id in selected) selected-asset.id else selected+asset.id
                     }) {
                     AssetThumbnail(asset,server,Modifier.fillMaxSize())
-                    MediaSelectionMark(allMatching || asset.id in selected, Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp))
+                    if (isSelected) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.22f)))
+                    com.yunai.phototube.ui.GlassSelectionMark(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp), size = 22.dp, onMedia = true)
                 }
                } }
               }
             }
-            if(items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item {LinearProgressIndicator(Modifier.fillMaxWidth())}
+            if(items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item {com.yunai.phototube.ui.GlassInlineProgress(Modifier.padding(horizontal=headerPad))}
             val error=(items.loadState.refresh as? LoadState.Error) ?: (items.loadState.append as? LoadState.Error)
-            if(error!=null) item {Column {Text(error.error.message ?: "加载失败",color=colors.text);GlassSettingsAction("重试加载", items::retry, enabled = !busy)}}
-            if(items.loadState.refresh is LoadState.NotLoading && items.itemCount==0) item {Text("没有符合条件的照片或视频",color=colors.secondary)}
+            if(error!=null) item {com.yunai.phototube.ui.GlassErrorBanner(error.error.message ?: "加载失败", Modifier.padding(horizontal=headerPad), retryLabel="重试加载", onRetry=items::retry)}
+            if(items.loadState.refresh is LoadState.NotLoading && items.itemCount==0) item {com.yunai.phototube.ui.GlassEmptyState("没有匹配内容")}
         }
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("bulk-footer")
-            .onSizeChanged {footerHeight=it.height}, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("bulk-footer")
+            .onSizeChanged {footerHeight=it.height}, horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             val selectedItems = items.itemSnapshotList.items.filter { it.id in selected }
             val knownSelection = !allMatching && selectedItems.size == selected.size && selected.isNotEmpty()
             val favoriteAction = if(knownSelection && selectedItems.all {it.favorite}) BulkOperation.UNFAVORITE else BulkOperation.FAVORITE

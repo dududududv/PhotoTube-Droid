@@ -6,8 +6,10 @@ import kotlin.math.abs
 import androidx.compose.ui.unit.dp
 
 internal object PhotoWallMetrics {
-    val horizontalInset = 18.dp
-    val gap = 6.dp
+    val horizontalInset = 2.dp
+    val headerInset = 18.dp
+    val gap = 2.5.dp
+    val tileCorner = 3.dp
 }
 
 internal sealed interface PhotoWallRow {
