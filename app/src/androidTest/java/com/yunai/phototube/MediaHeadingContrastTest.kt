@@ -24,20 +24,6 @@ import org.junit.Test
 /** Pure white generated backdrop, no video/account/network. */
 class MediaHeadingContrastTest {
     @get:Rule val rule=createComposeRule()
-    @Test fun videoDemoLabelHasReadableContrastOnWhiteBackdrop() {
-        rule.setContent {PhotoTubeTheme {
-            val backdrop=rememberLayerBackdrop()
-            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-                Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
-                com.yunai.phototube.ui.VideoPreviewLabel("拖动看看",backdrop,Modifier.testTag("demo-label"))
-            }
-        }}
-        rule.onNodeWithText("拖动看看").assertIsDisplayed()
-        val pixels=rule.onNodeWithTag("demo-label").captureToImage().toPixelMap()
-        val surface=pixels[pixels.width/2,pixels.height-4].toArgb()
-        val contrast=androidx.core.graphics.ColorUtils.calculateContrast(MediaColors.text.toArgb(),surface)
-        assertTrue("Demo text contrast was $contrast",contrast>=4.5)
-    }
     @Test fun filenameHasReadableContrastOnWhiteBackdrop() {
         rule.setContent {PhotoTubeTheme {
             val backdrop=rememberLayerBackdrop()

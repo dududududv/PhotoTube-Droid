@@ -112,7 +112,6 @@ internal fun PhotoTubeContent(wall: PhotoWallViewModel = viewModel()) {
         var libraryTool by rememberSaveable { mutableStateOf<LibraryTool?>(null) }
         var albumRevision by rememberSaveable { mutableIntStateOf(0) }
         var createAlbum by rememberSaveable { mutableStateOf(false) }
-        var showVideo by rememberSaveable { mutableStateOf(false) }
         var haptics by rememberSaveable { mutableStateOf(true) }
         var remoteViewer by rememberConfigurationState(wall.server, enabled = ready) {
             mutableStateOf<PagedViewerSession?>(null)
@@ -299,12 +298,11 @@ internal fun PhotoTubeContent(wall: PhotoWallViewModel = viewModel()) {
                 onServer = { panel = null; tab = 0; wall.configure() },
                 onLibraryTool = wall.server?.let { { libraryTool = it } },
                 onRemoteSettings = { panel = "server-settings" },
-                onAppearance = theme::updateGlass, onVideo = { showVideo = true }, onClose = { panel = null },
+                onAppearance = theme::updateGlass, onClose = { panel = null },
             )
         }
         libraryTool?.let { tool -> wall.server?.let { api -> LibraryToolScreen(tool, api, { albumRevision++; wall.refresh() }, { libraryTool = null }) } }
         if (panel == "server-settings") wall.server?.let { api -> SystemSettings(api, { wall.signedOut(); panel = null; tab = 0 }, { panel = "settings" }) }
-        if (showVideo) VideoGlassPreview(glassStrength) { showVideo = false }
         remoteViewer?.let { req -> PagedMediaViewer(req, onClose = { remoteViewer = null }, onRemoteChanged = wall::refresh) }
         BackHandler(panel == null && libraryTool == null && remoteViewer == null && (tab != 0 || query.isNotEmpty())) { tab = 0; query = "" }
     }

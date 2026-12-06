@@ -2,7 +2,15 @@ package com.yunai.phototube.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -15,48 +23,85 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yunai.phototube.ui.GlassHairlineDivider
+import com.yunai.phototube.ui.SettingsGroupCard
 
 @Composable
 fun ThemeSettingsControls() {
     val controller = LocalThemeController.current
     val colors = AppTheme.colors
-    Text("显示模式", color = colors.secondary, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.group).selectableGroup()) {
-        ThemeMode.entries.forEach { mode ->
-            Row(Modifier.fillMaxWidth().selectable(controller.mode == mode, role = Role.RadioButton,
-                onClick = { controller.updateMode(mode) }).testTag("theme-mode-${mode.name}")
-                .padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(mode.label, color = colors.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                if(controller.mode == mode) Icon(Icons.Outlined.Check, null, tint = colors.accent, modifier = Modifier.size(22.dp))
-            }
-        }
-    }
-    Text("跟随系统会随 Android 的深色主题自动切换。", color = colors.secondary, fontSize = 12.sp,
-        modifier = Modifier.padding(16.dp))
-    Text("主题色", color = colors.secondary, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(colors.group).selectableGroup().padding(12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly) {
-        ThemeAccent.entries.forEach { accent ->
-            val selected = controller.accent == accent
-            val swatch = if(LocalDarkTheme.current) accent.dark else accent.light
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                .selectable(selected, role = Role.RadioButton, onClick = { controller.updateAccent(accent) })
-                .semantics { contentDescription = "主题色：${accent.label}" }.testTag("theme-accent-${accent.name}")
-                .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(44.dp).border(if(selected) 2.dp else 0.dp, if(selected) colors.accent else colors.group, CircleShape)
-                    .padding(5.dp).background(swatch, CircleShape), contentAlignment = Alignment.Center) {
-                    if(selected) Icon(Icons.Outlined.Check, null, tint = if(LocalDarkTheme.current) MediaColors.background else MediaColors.text, modifier = Modifier.size(18.dp))
+    val dark = LocalDarkTheme.current
+
+    SettingsGroupCard(title = "显示模式") {
+        Column(Modifier.selectableGroup()) {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                if (index > 0) GlassHairlineDivider()
+                val active = controller.mode == mode
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(active, role = Role.RadioButton, onClick = { controller.updateMode(mode) })
+                        .testTag("theme-mode-${mode.name}")
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(mode.label, color = colors.text, fontSize = 15.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                    if (active) Icon(Icons.Outlined.Check, null, tint = colors.accent, modifier = Modifier.size(19.dp))
                 }
-                Text(accent.label, color = if(selected) colors.accent else colors.secondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
-    Text("用于选中的标签、开关、滑块及操作按钮。", color = colors.secondary, fontSize = 12.sp,
-        modifier = Modifier.padding(16.dp))
+
+    Spacer(Modifier.height(18.dp))
+
+    SettingsGroupCard(title = "主题色") {
+        Row(
+            Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 10.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            ThemeAccent.entries.forEach { accent ->
+                val selected = controller.accent == accent
+                val swatch = if (dark) accent.dark else accent.light
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .selectable(selected, role = Role.RadioButton, onClick = { controller.updateAccent(accent) })
+                        .semantics { contentDescription = "主题色：${accent.label}" }
+                        .testTag("theme-accent-${accent.name}")
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .border(if (selected) 2.dp else 0.dp, if (selected) swatch else Color.Transparent, CircleShape)
+                            .padding(3.5.dp)
+                            .clip(CircleShape)
+                            .background(swatch)
+                            .border(0.6.dp, Color.White.copy(alpha = if (dark) 0.30f else 0.20f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    }
+                    Text(
+                        accent.label,
+                        color = if (selected) colors.text else colors.tertiary,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
 }

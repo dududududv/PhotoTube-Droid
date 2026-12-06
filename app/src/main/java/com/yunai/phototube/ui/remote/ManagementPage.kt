@@ -262,26 +262,37 @@ internal fun ManagementTitle(title: String) {
 }
 
 @Composable
-internal fun ManagementRefreshAction(backdrop: Backdrop, enabled: Boolean, compact: Boolean = false, onRefresh: () -> Unit) {
-    val colors = AppTheme.colors
+internal fun ManagementIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: Color = AppTheme.colors.text,
+) {
     val dark = LocalDarkTheme.current
     val glassTint = if (dark) Color(0xFF14161D).copy(alpha = 0.34f) else Color(0xFFF6F7FA).copy(alpha = 0.64f)
+    LiquidButton(
+        onClick = onClick,
+        backdrop = backdrop,
+        modifier = Modifier.size(42.dp).alpha(if (enabled) 1f else 0.42f).semantics { this.contentDescription = contentDescription },
+        shape = CircleShape,
+        horizontalPadding = 0.dp,
+        minHeight = 42.dp,
+        small = true,
+        enabled = enabled,
+        surfaceColor = glassTint,
+    ) {
+        Icon(icon, null, Modifier.size(19.dp), tint = tint)
+    }
+}
+
+@Composable
+internal fun ManagementRefreshAction(backdrop: Backdrop, enabled: Boolean, compact: Boolean = false, onRefresh: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 10.dp),
         contentAlignment = Alignment.TopEnd,
     ) {
-        LiquidButton(
-            onClick = onRefresh,
-            backdrop = backdrop,
-            modifier = Modifier.size(42.dp).alpha(if (enabled) 1f else 0.42f).semantics { contentDescription = "刷新" },
-            shape = CircleShape,
-            horizontalPadding = 0.dp,
-            minHeight = 42.dp,
-            small = true,
-            enabled = enabled,
-            surfaceColor = glassTint,
-        ) {
-            Icon(Icons.Rounded.Refresh, null, Modifier.size(19.dp), tint = colors.text)
-        }
+        ManagementIconButton(Icons.Rounded.Refresh, "刷新", backdrop, onRefresh, enabled = enabled)
     }
 }

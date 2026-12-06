@@ -1,140 +1,309 @@
 package com.yunai.phototube.ui.remote
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
-import com.yunai.phototube.ui.GlassSelectionMark
-import com.yunai.phototube.ui.GlassSettingsAction
-import com.yunai.phototube.ui.SettingsNavigationRow
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.yunai.phototube.ui.state.rememberConfigurationState
-import com.yunai.phototube.ui.state.rememberConfigurationPaging
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.paging.*
-import androidx.paging.compose.*
+import androidx.compose.ui.unit.sp
+import androidx.paging.LoadState
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
-import com.yunai.phototube.data.*
+import com.yunai.phototube.data.AlbumPagingSource
+import com.yunai.phototube.data.OriginalDeleteRepository
+import com.yunai.phototube.data.PhotoTubeServer
+import com.yunai.phototube.data.TrashEntry
+import com.yunai.phototube.data.TrashRepository
+import com.yunai.phototube.ui.GlassActionMenu
+import com.yunai.phototube.ui.GlassConfirmation
+import com.yunai.phototube.ui.GlassEmptyState
+import com.yunai.phototube.ui.GlassErrorBanner
+import com.yunai.phototube.ui.GlassInlineProgress
+import com.yunai.phototube.ui.GlassMenuAction
+import com.yunai.phototube.ui.GlassPillTab
+import com.yunai.phototube.ui.GlassPrimaryButton
+import com.yunai.phototube.ui.GlassSecondaryButton
+import com.yunai.phototube.ui.GlassSelectionMark
+import com.yunai.phototube.ui.state.rememberConfigurationPaging
+import com.yunai.phototube.ui.state.rememberConfigurationState
 import com.yunai.phototube.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
 internal fun TrashScreen(server: PhotoTubeServer, onChanged: () -> Unit, onClose: () -> Unit) {
-    var closing by rememberSaveable {mutableStateOf(false)}
+    var closing by rememberSaveable { mutableStateOf(false) }
     val repository = remember(server) { TrashRepository(server) }
     val scope = rememberCoroutineScope()
-    val flow = rememberConfigurationPaging(server) { Pager(PagingConfig(100, initialLoadSize = 100, prefetchDistance = 12, maxSize = 500, enablePlaceholders = false)) { AlbumPagingSource(repository::list) }.flow }
+    val flow = rememberConfigurationPaging(server) {
+        Pager(PagingConfig(100, initialLoadSize = 100, prefetchDistance = 12, maxSize = 500, enablePlaceholders = false)) {
+            AlbumPagingSource(repository::list)
+        }.flow
+    }
     val items = flow.collectAsLazyPagingItems()
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     var originalDeleteEnabled by remember { mutableStateOf(false) }
     var originalDeleteIds by remember { mutableStateOf<Set<String>?>(null) }
     var capabilityError by remember { mutableStateOf(false) }
     var capabilityRetry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(server,capabilityRetry) {
-        capabilityError=false
-        try {val enabled=OriginalDeleteRepository(server).enabled();withContext(Dispatchers.Main.immediate) {originalDeleteEnabled=enabled}}
-        catch(cancel:CancellationException) {throw cancel}
-        catch(_:Exception) {withContext(Dispatchers.Main.immediate) {originalDeleteEnabled=false;capabilityError=true}}
+    LaunchedEffect(server, capabilityRetry) {
+        capabilityError = false
+        try {
+            val enabled = OriginalDeleteRepository(server).enabled()
+            withContext(Dispatchers.Main.immediate) { originalDeleteEnabled = enabled }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            withContext(Dispatchers.Main.immediate) { originalDeleteEnabled = false; capabilityError = true }
+        }
     }
-    var clearingAll by remember {mutableStateOf(false)}
+    var clearingAll by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var selected by rememberConfigurationState(server) { mutableStateOf<Set<String>>(emptySet()) }
     var busy by remember { mutableStateOf(false) }
     var confirmPurge by remember { mutableStateOf<Set<String>?>(null) }
     var error by rememberConfigurationState(server) { mutableStateOf<String?>(null) }
     var outcome by rememberConfigurationState(server) { mutableStateOf<String?>(null) }
-    LaunchedEffect(outcome, error) {
-        // The heading can be taller than a landscape viewport; reveal the result itself.
-        if (outcome != null || error != null) listState.animateScrollToItem(1)
-    }
+    LaunchedEffect(outcome, error) { if (outcome != null || error != null) gridState.animateScrollToItem(0) }
+
     fun apply(ids: Set<String>, purge: Boolean) {
         if (busy || ids.isEmpty()) return
         busy = true; error = null; outcome = null
         scope.launch {
             try {
                 val result = if (purge) repository.purge(ids) else repository.restore(ids)
-                // Retain failures and any unreported targets for an explicit retry.
                 selected = ids - result.succeeded
                 outcome = "${result.succeeded.size} 项已${if (purge) "清除记录" else "恢复"}"
                 val missing = ids - result.succeeded - result.failed.map { it.id }.toSet()
-                error = (result.failed.map { "${it.message}（${it.code}）" } + if (missing.isNotEmpty()) listOf("${missing.size} 项未返回结果，请刷新后核对") else emptyList()).takeIf { it.isNotEmpty() }?.joinToString("\n")
+                error = (result.failed.map { "${it.message}（${it.code}）" } +
+                    if (missing.isNotEmpty()) listOf("${missing.size} 项未返回结果，请刷新核对") else emptyList())
+                    .takeIf { it.isNotEmpty() }?.joinToString("\n")
                 if (purge && result.succeeded.isNotEmpty()) server.imageLoader.memoryCache?.clear()
                 items.refresh(); onChanged()
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (problem: Exception) { error = problem.message ?: "操作失败，请刷新后核对" }
-            finally { busy = false }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (problem: Exception) {
+                error = problem.message ?: "操作失败，请刷新核对"
+            } finally {
+                busy = false
+            }
         }
     }
-    ManagementPage("回收站", onClose, closeRequested=closing, dismissEnabled = !busy, scrollable = false, showTitle = false, overlay={scene ->
-        ManagementRefreshAction(scene,!busy && items.loadState.refresh !is LoadState.Loading,onRefresh=items::refresh)
-        confirmPurge?.let {ids -> com.yunai.phototube.ui.GlassConfirmation(scene,title="清除 ${ids.size} 项记录？",
-            message="这些 PhotoTube 记录和派生缓存将无法恢复。NAS 原文件不会删除；以后扫描相同目录时，文件可能重新入库。",
-            confirmLabel="确认清除记录",destructive=true,
-            onConfirm={confirmPurge=null;apply(ids,true)},onDismiss={confirmPurge=null})}
-    }) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("trash-list"), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item("heading") {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    ManagementTitle("回收站")
-                    Text("删除的照片和视频会暂存在这里，可以恢复或清除记录。", color = AppTheme.colors.secondary)
-                    if (items.itemCount > 0 || selected.isNotEmpty()) GlassSettingsAction(if(selected.isEmpty()) "选择 ${items.itemSnapshotList.items.take(500).size} 项" else "取消选择 ${selected.size} 项",
-                        {if(selected.isEmpty()) selected=items.itemSnapshotList.items.take(500).map {it.asset.id}.toSet() else selected=emptySet()},enabled=!busy)
-                    if (items.itemCount > 0) SettingsNavigationRow("清理全部回收站记录…",{clearingAll=true},enabled=!busy)
-                    if(capabilityError) GlassSettingsAction("原文件删除能力读取失败，重试",{capabilityRetry++},enabled=!busy)
+
+    val snapshotCount = items.itemSnapshotList.items.take(500).size
+    ManagementPage(
+        title = if (selected.isNotEmpty()) "已选 ${selected.size} 项" else "回收站",
+        onClose = onClose,
+        closeRequested = closing,
+        dismissEnabled = !busy,
+        scrollable = false,
+        compactHeader = true,
+        horizontalInset = 2.dp,
+        trailingActions = { scene ->
+            if (items.itemCount > 0) {
+                Box {
+                    ManagementIconButton(Icons.Rounded.MoreVert, "更多操作", scene, { menuOpen = true }, enabled = !busy)
+                    GlassActionMenu(
+                        expanded = menuOpen,
+                        onDismiss = { menuOpen = false },
+                        backdrop = scene,
+                        actions = listOf(
+                            GlassMenuAction(if (selected.isEmpty()) "选择 $snapshotCount 项" else "取消选择 ${selected.size} 项", enabled = !busy) {
+                                menuOpen = false
+                                selected = if (selected.isEmpty()) items.itemSnapshotList.items.take(500).map { it.asset.id }.toSet() else emptySet()
+                            },
+                            GlassMenuAction("清理全部回收站记录…", icon = Icons.Outlined.Delete, destructive = true, enabled = !busy && items.itemCount > 0) {
+                                menuOpen = false; clearingAll = true
+                            },
+                        ),
+                    )
                 }
             }
-            if (busy) item("mutation-progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            outcome?.let { message -> item("mutation-outcome") { Text(message, color = AppTheme.colors.text) } }
-            error?.let { message -> item("mutation-error") { Text(message, color = AppTheme.colors.text) } }
-            items(items.itemCount, key = items.itemKey { it.asset.id }) { index -> items[index]?.let { entry ->
-                val id = entry.asset.id
-                val checked = id in selected
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(AppTheme.colors.group)
-                    .toggleable(checked,enabled=!busy && (checked || selected.size<500),role=Role.Checkbox) {selected=if(it) selected+id else selected-id}
-                    .semantics { this.selected = checked }.testTag("trash-$id").padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(AppTheme.colors.subtle), contentAlignment = Alignment.Center) {
-                        Text(if (entry.asset.kind == "VIDEO") "视频" else "照片", color = AppTheme.colors.secondary)
-                        AsyncImage(server.thumbnail(entry.asset), entry.asset.fileName, imageLoader = server.imageLoader, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            ManagementIconButton(Icons.Rounded.Refresh, "刷新", scene, items::refresh, enabled = !busy && items.loadState.refresh !is LoadState.Loading)
+        },
+        overlay = { scene ->
+            confirmPurge?.let { ids ->
+                GlassConfirmation(
+                    backdrop = scene,
+                    title = "清除 ${ids.size} 项记录？",
+                    message = "不删原文件，记录与缓存不可恢复。",
+                    confirmLabel = "确认清除记录",
+                    destructive = true,
+                    onConfirm = { confirmPurge = null; apply(ids, true) },
+                    onDismiss = { confirmPurge = null },
+                )
+            }
+        },
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            state = gridState,
+            modifier = Modifier.fillMaxWidth().weight(1f).testTag("trash-list"),
+            horizontalArrangement = Arrangement.spacedBy(PhotoWallMetrics.gap),
+            verticalArrangement = Arrangement.spacedBy(PhotoWallMetrics.gap),
+        ) {
+            if (items.itemCount > 0 || selected.isNotEmpty() || capabilityError || busy || outcome != null || error != null) {
+                item("status", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (items.itemCount > 0 || selected.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlassPillTab(
+                                    text = if (selected.isEmpty()) "选择 $snapshotCount 项" else "取消选择 ${selected.size} 项",
+                                    selected = selected.isNotEmpty(),
+                                    enabled = !busy,
+                                    onClick = {
+                                        selected = if (selected.isEmpty()) items.itemSnapshotList.items.take(500).map { it.asset.id }.toSet() else emptySet()
+                                    },
+                                )
+                                if (items.itemCount > 0) {
+                                    GlassPillTab("清理全部…", selected = false, enabled = !busy, onClick = { clearingAll = true })
+                                }
+                            }
+                        }
+                        if (capabilityError) GlassErrorBanner("原文件删除能力读取失败", retryLabel = "重试", onRetry = { capabilityRetry++ })
+                        if (busy) GlassInlineProgress()
+                        outcome?.let { Text(it, color = AppTheme.colors.accentSoft, fontSize = 13.5.sp, fontWeight = FontWeight.Medium) }
+                        error?.let { GlassErrorBanner(it) }
                     }
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(entry.asset.fileName, maxLines = 2, color = AppTheme.colors.text)
-                        Text("删除于 ${taskTimestamp(entry.trashedAt)}", color = AppTheme.colors.secondary, style = MaterialTheme.typography.bodySmall)
-                        Text(if (entry.remainingDays() == 0) "保留期已到" else "剩余 ${entry.remainingDays()} 天", color = AppTheme.colors.secondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                    GlassSelectionMark(checked)
                 }
-            } }
-            if (items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
+            items(items.itemCount, key = items.itemKey { it.asset.id }) { index ->
+                items[index]?.let { entry ->
+                    val id = entry.asset.id
+                    val checked = id in selected
+                    TrashGridTile(server, entry, checked, enabled = !busy && (checked || selected.size < 500)) {
+                        selected = if (it) selected + id else selected - id
+                    }
+                }
+            }
+            if (items.loadState.refresh is LoadState.Loading || items.loadState.append is LoadState.Loading) {
+                item("loading", span = { GridItemSpan(maxLineSpan) }) {
+                    GlassInlineProgress(Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                }
+            }
             val failure = (items.loadState.refresh as? LoadState.Error) ?: (items.loadState.append as? LoadState.Error)
-            if (failure != null) item { Text(failure.error.message ?: "加载失败", color = AppTheme.colors.text); GlassSettingsAction("重试",items::retry,enabled=!busy) }
-            if (items.loadState.refresh is LoadState.NotLoading && items.itemCount == 0) item {
-                Column(Modifier.fillMaxWidth().padding(vertical=32.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                    Text("回收站是空的",color=AppTheme.colors.text,style=MaterialTheme.typography.titleLarge)
-                    Text("这里的恢复与清除仅影响相册记录，不会删除原文件。",color=AppTheme.colors.secondary)
-                    GlassSettingsAction("返回浏览",{closing=true})
+            if (failure != null) {
+                item("failure", span = { GridItemSpan(maxLineSpan) }) {
+                    GlassErrorBanner(failure.error.message ?: "加载失败", Modifier.padding(14.dp), onRetry = if (!busy) items::retry else null)
+                }
+            }
+            if (items.loadState.refresh is LoadState.NotLoading && items.itemCount == 0) {
+                item("empty", span = { GridItemSpan(maxLineSpan) }) {
+                    GlassEmptyState("回收站是空的", icon = Icons.Outlined.Delete, actionLabel = "返回浏览", onAction = { closing = true })
                 }
             }
         }
-        if(originalDeleteEnabled && selected.isNotEmpty()) SettingsNavigationRow(if(selected.size>20) "原文件删除每批最多 20 项" else "删除所选 NAS 原文件…",{originalDeleteIds=selected.toSet()},enabled=!busy && selected.size in 1..20)
-        if (items.itemCount > 0 || selected.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {GlassSettingsAction("恢复 ${selected.size} 项",{apply(selected.toSet(),false)},enabled=!busy && selected.isNotEmpty())}
-            Box(Modifier.weight(1f)) {GlassSettingsAction("清除记录",{confirmPurge=selected.toSet()},enabled=!busy && selected.isNotEmpty())}
+        if (items.itemCount > 0 || selected.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (originalDeleteEnabled && selected.isNotEmpty()) {
+                    GlassSecondaryButton(
+                        text = if (selected.size > 20) "原文件删除每批最多 20 项" else "删除所选 NAS 原文件…",
+                        onClick = { originalDeleteIds = selected.toSet() },
+                        enabled = !busy && selected.size in 1..20,
+                        destructive = true,
+                        height = 40.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlassPrimaryButton("恢复 ${selected.size} 项", { apply(selected.toSet(), false) }, Modifier.weight(1f), enabled = !busy && selected.isNotEmpty(), height = 44.dp)
+                    GlassSecondaryButton("清除记录", { confirmPurge = selected.toSet() }, Modifier.weight(1f), enabled = !busy && selected.isNotEmpty(), destructive = true, height = 44.dp)
+                }
+            }
         }
     }
-    if(clearingAll) TrashClearScreen(server,onChanged={selected=emptySet();items.refresh();onChanged()},onClose={clearingAll=false;items.refresh();onChanged()})
-    originalDeleteIds?.let {ids -> OriginalDeleteScreen(server,ids,onResult={result ->
-        selected=selected-(result.succeeded-result.failed.map {it.id}.toSet());items.refresh();onChanged()
-    },onClose={originalDeleteIds=null;items.refresh();onChanged()})}
+    if (clearingAll) {
+        TrashClearScreen(server, onChanged = { selected = emptySet(); items.refresh(); onChanged() }, onClose = { clearingAll = false; items.refresh(); onChanged() })
+    }
+    originalDeleteIds?.let { ids ->
+        OriginalDeleteScreen(
+            server = server,
+            initialIds = ids,
+            onResult = { result -> selected = selected - (result.succeeded - result.failed.map { it.id }.toSet()); items.refresh(); onChanged() },
+            onClose = { originalDeleteIds = null; items.refresh(); onChanged() },
+        )
+    }
+}
+
+@Composable
+private fun TrashGridTile(server: PhotoTubeServer, entry: TrashEntry, checked: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val days = entry.remainingDays()
+    Box(
+        Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(PhotoWallMetrics.tileCorner))
+            .background(AppTheme.colors.subtle)
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle)
+            .semantics { selected = checked; contentDescription = entry.asset.fileName }
+            .testTag("trash-${entry.asset.id}"),
+    ) {
+        AsyncImage(server.thumbnail(entry.asset), null, imageLoader = server.imageLoader, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (checked) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)))
+        Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { GlassSelectionMark(checked) }
+        Text(
+            text = if (days == 0) "已到期" else "${days}天",
+            color = Color.White,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.56f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+        if (entry.asset.kind == "VIDEO") {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.56f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(12.dp), tint = Color.White) }
+        }
+    }
 }
